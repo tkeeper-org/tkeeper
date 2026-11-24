@@ -42,6 +42,8 @@ TKeeper exposes two network surfaces:
 
 Keep the internal API private to the cluster. Do not expose it as a public service.
 
+Keeper starts the internal API when the stored quorum is threshold or when peers are configured. Configure outbound peer TLS for JWT deployments with peers, including a mono Keeper prepared for quorum promotion. JWT authentication requires HTTPS on the public API.
+
 ## Coordinator
 
 Coordinator-enabled nodes accept signing, composition, and DKG requests that start sessions. A non-coordinator returns `NOT_COORDINATOR` for both `/v2/keeper/sign` and `/v2/keeper/compose` before policy evaluation. It can still participate in threshold sessions started by another peer.
