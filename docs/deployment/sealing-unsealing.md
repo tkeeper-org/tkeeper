@@ -112,6 +112,9 @@ Behavior:
 
 `hsm` is built in. It uses PKCS#11 through `SunPKCS11`.
 
+Selecting `hsm` also uses its PKCS#11 token as an input to the shared cryptographic
+generator. See [Entropy sources](configuration.md#entropy-sources) for independent HSM configuration.
+
 Config:
 
 ```hocon

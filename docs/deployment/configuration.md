@@ -22,6 +22,32 @@ even when the setting disables a feature, such as `keeper.recovery = false`.
 
 Configuration may contain bootstrap tokens or HSM PINs as well as registry credentials and trust-store passwords. Restrict access to these files and keep them out of source control. Inject secrets through the deployment's protected configuration mechanism. Do not expose resolved configuration in logs or support bundles.
 
+## Entropy sources
+
+Keeper seeds its shared HMAC-DRBG with system randomness. To also use an HSM while
+sealing with Shamir shares, configure its PKCS#11 token separately.
+
+```hocon
+keeper.providers.selected = "shamir"
+
+keeper.entropy.hsm {
+  name = "entropy-token"
+  library = "/path/to/pkcs11-library.so"
+  slot-list-index = 0
+}
+```
+
+Use either `slot` or `slot-list-index` to select a token. The library must expose
+PKCS#11 random generation without a token login. The entropy configuration also
+accepts `extra-attributes`. When both `keeper.entropy.hsm` and HSM sealing are
+configured, the explicit entropy token takes precedence. When only HSM sealing
+is configured, Keeper uses that token for entropy input.
+
+Keeper reads each selected source at startup and before each request for shared
+random bytes. If a configured source is unavailable, startup or the request
+fails. A reported health failure or invalid sample length disables the
+generator until the process restarts.
+
 Profile config uses bundled files named `application-{profile}.conf`, `application-{profile}.json`, or `application-{profile}.properties`.
 
 Dev auth config is separate. Include the feature when building:
