@@ -247,9 +247,37 @@ exploit/tkeeper:latest
 
 The production image enables JNI and FFM access for the `org.exploit.tkeeper.nativeaccess`
 module and denies native access to the classpath. The service runs as UID 185 with
-root-owned JARs and JVM options. The launcher disables Base64 intrinsics as a
+root-owned JARs and JVM options. The launcher disables Base64 acceleration as a
 mitigation for CVE-2026-114938. Startup rejects JVM options that restore native
-access to the classpath or re-enable Base64 intrinsics.
+access to the classpath or re-enable Base64 acceleration.
+
+The production image uses a Red Hat OpenJDK runtime linked without Java
+instrumentation, Attach, or JDWP. The launcher also disables loading agents into
+the running JVM. Adding `-javaagent` prevents JVM startup.
+
+The production launcher accepts the following JVM options in `JAVA_TOOL_OPTIONS`,
+`JDK_JAVA_OPTIONS`, `JAVA_OPTS_APPEND`, `JAVA_OPTS`, and `_JAVA_OPTIONS`:
+
+| Purpose | Allowed options |
+| --- | --- |
+| Heap and stack sizes | `-Xms`, `-Xmx`, `-Xss` followed by an integer number of bytes or a `k`, `m`, or `g` size such as `-Xmx2g` |
+| Heap as a percentage of memory | `-XX:InitialRAMPercentage=`, `-XX:MinRAMPercentage=`, `-XX:MaxRAMPercentage=` followed by a number such as `65.5` |
+| Available CPU count | `-XX:ActiveProcessorCount=` followed by a positive integer |
+| JVM logging | `-Xlog` with `gc` or `safepoint` tags. Select tag combinations and levels, and send logs with optional decorations to `stdout` or `stderr`. |
+
+Separate options with spaces, tabs, or newlines. Use plain option tokens like
+`-Xmx2g -Xlog:gc*:stderr`. The launcher passes options in the listed variable
+order. If the same size, percentage, or CPU option appears more than once, the
+last value takes effect. `JAVA_MAX_MEM_RATIO` supplies the default maximum heap
+percentage before these options.
+
+The launcher rejects any option outside this list before starting Java. This
+includes agent flags, JVM argument files, file log outputs, and system properties.
+Container command arguments are also rejected. Set TKeeper options in
+`application.conf` or use the corresponding environment variables. For JVM TLS trust, set
+`KEEPER_JAVA_TRUST_STORE` and, if needed, `KEEPER_JAVA_TRUST_STORE_TYPE` and
+`KEEPER_JAVA_TRUST_STORE_PASSWORD`. To add JVM security properties, set
+`KEEPER_JAVA_SECURITY_PROPERTIES` to an absolute path inside the container.
 
 Run the image:
 
