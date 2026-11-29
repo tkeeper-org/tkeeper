@@ -96,8 +96,8 @@ keeper.providers {
   selected = "shamir"
 
   shamir {
-    total = 5
-    threshold = 3
+    total = 3
+    threshold = 2
   }
 }
 ```
@@ -105,6 +105,8 @@ keeper.providers {
 Behavior:
 
 - `/v1/keeper/system/init` returns Shamir unseal shares
+- `total` is the number of shares and `threshold` is the number needed to unseal; the defaults are `3` and `2`
+- init can encrypt each share to a custodian's PGP key; see [Encrypting unseal shares with PGP keys](initialization-and-unseal.md#encrypting-unseal-shares-with-pgp-keys)
 - `POST /v1/keeper/system/unseal` accepts one or more shares
 - `GET /v1/keeper/system/unseal` is not supported for manual Shamir
 

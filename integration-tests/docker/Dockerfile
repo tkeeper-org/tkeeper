@@ -64,6 +64,7 @@ LABEL org.opencontainers.image.title="tkeeper" \
 
 USER 0
 RUN apt-get update && apt-get install -y --no-install-recommends \
+    gnupg \
     opensc \
  && rm -rf /var/lib/apt/lists/*
 

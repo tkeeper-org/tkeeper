@@ -89,8 +89,8 @@ keeper {
   providers {
     selected = "shamir"
     shamir {
-      total = 5
-      threshold = 3
+      total = 3
+      threshold = 2
     }
   }
 

@@ -89,6 +89,69 @@ Manual Shamir response:
 
 Auto-unseal providers return `204 No Content` after successful init.
 
+## Encrypting unseal shares with PGP keys
+
+With manual Shamir, init can encrypt each unseal share to a custodian's OpenPGP public key. Pass the keys in the optional `pgp` field:
+
+```json
+{
+  "peerId": 1,
+  "threshold": 2,
+  "total": 3,
+  "pgp": [
+    "-----BEGIN PGP PUBLIC KEY BLOCK-----\n...\n-----END PGP PUBLIC KEY BLOCK-----",
+    "mQGNBGsMdrEBDAC7...",
+    "mDMEaxwH1BYJKwYB..."
+  ]
+}
+```
+
+`pgp` must contain one key for each Shamir share, so its length must equal `keeper.providers.shamir.total`. The request's `total` is the number of cluster peers and does not affect the share count. Share `i` is encrypted to `pgp[i]`.
+
+Each entry is one public key in one of these forms:
+
+- an ASCII-armored block, as printed by `gpg --armor --export <key-id>`
+- base64 of the binary key, as printed by `gpg --export <key-id> | base64`; line breaks are allowed
+
+Rules:
+
+- each entry contains exactly one public key; secret keys are rejected
+- every key belongs to a different custodian: primary keys and encryption subkeys must not repeat
+- each key needs an encryption subkey that is not expired or revoked
+- RSA and ElGamal encryption keys need at least 3072 bits
+- at most 255 entries, 64 KiB per entry, and 1 MiB in total
+
+A custodian with two shares of a 2-of-3 split can unseal alone. If fewer people than shares are available, encrypt the remaining share to a backup key kept offline instead of giving a person a second share.
+
+Response:
+
+```json
+{
+  "threshold": 2,
+  "total": 3,
+  "shares64": ["hQIMA...", "hQGMA...", "hF4D..."],
+  "pgpFingerprints": [
+    "FEAC9879EC7190FC02F7CCEEFA987633D8824445",
+    "8ADAC1AD82B02FA4E7BDDEBE768A48E3BB90CFF4",
+    "E2AD4528F139E9CBC4FE32BFED9174073B01656D"
+  ]
+}
+```
+
+`shares64[i]` is the base64-encoded binary OpenPGP message for `pgp[i]`. `pgpFingerprints[i]` is the fingerprint of that key's primary key. The response contains no plain shares.
+
+The custodian decrypts the share and submits the result to `POST /v1/keeper/system/unseal`:
+
+```bash
+echo '<share from shares64>' | base64 -d | gpg --decrypt
+```
+
+TKeeper uses the encryption format the key announces. Keys that announce AEAD support, such as keys created by GnuPG 2.3 or later, receive an AEAD (OCB) message. Other keys receive a SEIPD v1 message that GnuPG 2.2 can decrypt.
+
+Without `pgp`, init returns plain shares as before and omits `pgpFingerprints`. Auto-unseal providers reject `pgp` with `SEAL_INIT_OPTIONS_NOT_SUPPORTED`.
+
+If the keys are rejected, init doesn't create anything, and the node is still uninitialized.
+
 Status response:
 
 ```json
@@ -125,6 +188,19 @@ Init is one-time per node. Local re-init requires a fresh local DB.
 ### Wrong peer id
 
 In threshold mode, peer ids are part of protocol state. Each node needs its own `peerId`.
+
+### `INVALID_PGP_KEY`
+
+Init rejected the `pgp` list. `details` names the entry, such as `pgp[1]`, and the reason:
+
+- the number of keys differs from `keeper.providers.shamir.total`
+- a key repeats
+- an entry is not exactly one OpenPGP public key
+- the key has no usable encryption subkey because it is expired, revoked, sign-only or too weak
+
+### `SEAL_INIT_OPTIONS_NOT_SUPPORTED`
+
+The selected seal provider has no unseal shares to encrypt. Remove `pgp` from the request or select the `shamir` provider.
 
 ### Wrong threshold or total
 
