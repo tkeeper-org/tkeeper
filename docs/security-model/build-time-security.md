@@ -1,15 +1,19 @@
 # Build-time security
 
-Keeper packages each artifact with its selected capabilities and their required
-security controls. A build fails if the required controls are missing or
-conflicting. Packaging also rejects components forbidden by the selected profile
-and code that violates protected access rules. Docker builds use a JAR that
-passed these checks.
+Build-time checks catch accidental violations of existing security guarantees when
+developers add new features. Keeper packages each artifact with the selected
+capabilities and their required security controls. The build fails if a required
+control is missing, providers conflict, or code violates protected access rules.
+Packaging also rejects components forbidden by the selected profile. Docker builds
+use a JAR that passed these checks.
 
 ## What packaging guarantees
 
 - **Fixed capabilities.** Adding a feature, cryptographic platform, or policy
   function requires a new artifact.
+- **Fixed service registry.** Keeper uses the service registrations generated
+  for the selected build profile. Runtime discovery through the classpath or
+  `ServiceLoader` is off. The registry also rejects late binding.
 - **Protected actions.** The build rejects direct calls from public and peer
   request handlers to actions reserved for the services that authorize them.
   Protected reads of key material and writes to key state or the approver
@@ -17,10 +21,9 @@ passed these checks.
 - **Isolation from test controls.** Production artifacts exclude failure
   injection that can alter key material or protocol state.
 
-The access guarantees apply to calls in packaged code. Keeper checks caller
+The verifier checks method references in packaged JVM bytecode. Keeper checks caller
 identity, permissions, policy, approvals, and operation state while processing
 the request.
-Reflection, native code, and code loaded at runtime fall outside the build checks.
 See [Security assurance](security-assurance.md) for tested behavior.
 
 ## Deployment artifacts

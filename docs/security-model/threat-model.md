@@ -1,12 +1,10 @@
 # Threat model
 
-This page lists threats to TKeeper, the controls that address them, and the risks that remain.
+TKeeper protects key material and controls how keys can be used. It also provides signatures and proofs that external systems can use to authorize actions.
 
-For concrete authorities, TKeeper parses the command and checks policy, approvals, audit, and key state before signing. The receiving system must verify the signature and exact action before execution. Raw `arbitrary` signing has no intent policy.
+For concrete authorities, TKeeper parses the command and checks policy, approvals, audit, and key state before signing. The receiving system must verify the signature and execute the exact signed action. Raw `arbitrary` signing has no intent policy.
 
-For protocol-level details in FROST, GG20, threshold ML-DSA, ECIES, ZK proofs, nonce handling, Paillier, and elliptic-curve math, use the Anvil threat model:
-
-[Anvil THREAT_MODEL.md](https://github.com/exploit-org/anvil/blob/main/THREAT_MODEL.md)
+TKeeper uses Anvil for its cryptographic protocols and arithmetic. The Anvil threat model describes FROST, GG20, threshold ML-DSA, and Paillier. [Anvil threat model](https://github.com/exploit-org/anvil/blob/main/THREAT_MODEL.md)
 
 ## Scope
 
@@ -14,7 +12,7 @@ In scope:
 
 - client authentication and authorization
 - authority policy
-- four eye approvals
+- four-eye approvals and peer-side replay protection
 - peer authentication and Byzantine behavior
 - seal and unseal
 - local key share storage
@@ -22,6 +20,9 @@ In scope:
 - trusted dealer import
 - audit log integrity and sink enforcement
 - external control-plane client access
+- shared random generator, configured entropy inputs, and failure behavior
+- timing protections for specific cryptographic operations
+- accidental misuse of protected APIs or production build profiles
 - integrity and source selection of GMP, libsodium, secp256k1, and RocksDB JNI at app startup
 
 Out of scope:
@@ -30,13 +31,16 @@ Out of scope:
 - downstream systems that execute effects without verifying TKeeper proof
 - bad authority policies approved by operators
 - physical side channels
+- microarchitectural attacks from a process sharing the host
+- malicious changes to build inputs or build infrastructure
 - host hardening
-- kernel, container runtime, and hypervisor compromise
+- compromise of the OS or container runtime inside the Keeper execution environment
+- host or hypervisor compromise beyond the memory isolation provided by a deployment TEE
 - bugs inside cloud KMS, HSM firmware, or external identity providers
 
 ## Assumptions
 
-In threshold mode, each peer stores a local key share and an operation requires a quorum. In mono mode, one host stores the full private key. Compromising that host compromises the key.
+In threshold mode, each peer stores a local key share and an operation requires a quorum. In mono mode, one peer stores the full private key. Compromise inside that peer's execution environment exposes the key.
 
 Compromising fewer than `threshold` peers must not give the attacker a usable private key. Compromising at least `threshold` peers breaks the threshold model.
 
@@ -44,7 +48,7 @@ The keeper must be unsealed before it can run a protected operation.
 
 Production artifacts include only explicitly selected platforms and features. The dedicated integration artifact contains failure-injection controls and must not be deployed as a production image.
 
-The build, dependency inputs, startup code, and delivered app artifact are trusted. Embedded native digests detect resource changes relative to that trusted build. They do not authenticate a dependency to its publisher or protect a replacement of both the code and its digests. Operators who enable `-Dkeeper.native.allow-system=true` must also trust the selected system libraries and their dependencies, including the search paths used to load them.
+The build, dependencies, and delivered artifact are trusted inputs. Operators who enable `-Dkeeper.native.allow-system=true` also trust the selected system libraries, their dependencies, and the loader search paths.
 
 Authorities are part of the signing boundary. A key either uses `arbitrary` for raw signing or uses concrete authority policies. `arbitrary` cannot be mixed with concrete authorities on the same key.
 
@@ -61,13 +65,15 @@ Audit events are signed with the integrity key. When audit is enabled, at least 
 | KEK or unseal material | Critical | Critical | High |
 | Shamir unseal shares | Critical | Critical | High |
 | HSM or cloud KMS credentials | Critical | Critical | High |
-| JWT signing keys and JWKS | High | Critical | High |
+| JWT signing keys and the published JSON Web Key Set | High | Critical | High |
 | Key metadata and authorities | Low | Critical | High |
 | Public keys and commitments | Public | Critical | High |
 | Authority OCI artifacts | Low | Critical | High |
 | Keys for four-eye approvals | High | Critical | Medium |
 | Audit records | Low | Critical | High |
 | Session context | Low | Critical | High |
+| Entropy inputs and random generator state | Critical | Critical | High |
+| Build profiles and access rules | Low | Critical | High |
 | Native crypto and RocksDB implementations | Low | Critical | High |
 
 ## Trust boundaries
@@ -78,7 +84,7 @@ Requests are untrusted until authenticated and authorized. JWT mode validates to
 
 Keeper to Keeper:
 
-Protected internal routes require TLS outside dev mode. Requests and authenticated responses are signed and bound to the claimed peer id, request nonce, request hash, status, and body. Configure mTLS with a distinct SPKI pin per peer to bind that claimed id to the transport certificate. Without it, first enrollment depends on the shared bootstrap token and network path. Actor credentials are forwarded only to internal operation entrypoints that enforce their permissions. Peers still verify protocol data. Bad FROST, GG20, ML-DSA, or ECIES contributions are rejected. Protocols report an imposter only for failures attributable to a sender. Normal ML-DSA rejection sampling can fail without such attribution.
+Protected internal routes require TLS outside dev mode. Requests and authenticated responses are signed and bound to the claimed peer id, request nonce, request hash, status, and body. Configure mTLS with a distinct SPKI pin per peer to bind that claimed id to the transport certificate. Without it, first enrollment depends on the shared bootstrap token and network path. Actor credentials are forwarded only to internal operation entrypoints that enforce their permissions. Peers reject invalid signing contributions. Protocols report an imposter only for failures attributable to a sender. Normal ML-DSA rejection sampling can fail without such attribution.
 
 Keeper to OCI registry:
 
@@ -88,15 +94,15 @@ Keeper to seal provider:
 
 Seal providers protect the DEK. Built-in providers are Shamir and HSM. External providers are AWS and Google KMS features.
 
+Keeper to deployment host:
+
+TKeeper can run on premises in a trusted execution environment (TEE), including a confidential VM using AMD SEV-SNP or Intel TDX. The TEE isolates private memory used by the JVM and native cryptography from the host and hypervisor. Before unsealing, verify the VM attestation and confirm that debug access is off. [AMD SEV-SNP](https://www.amd.com/en/developer/sev.html) and [Intel TDX architecture](https://cdrdv2-public.intel.com/865787/intel-tdx-module-base-spec-348549007.pdf)
+
 Keeper storage:
 
-Stored key material is AEAD-encrypted. Integrity-sensitive records use one of two location-bound formats: signed records bind their payload to a column family and record id. Integrity private keys and audit-HMAC keys use encrypted envelopes bound to their exact record ids. This prevents a valid record or ciphertext from being moved into another storage slot.
+Stored key material uses authenticated encryption. Signed records bind their payload to a column family and record ID. Encrypted integrity private keys and audit HMAC keys bind to their exact record IDs. These bindings protect records against relocation.
 
-A legacy V1 storage upgrade validates the existing state before committing the migration.
-Keeper remains not-ready during migration and sealed if it fails, including during auto-unseal.
-Conflicting or inconsistent state is rejected. Migration preserves the existing key material without adding a signature to legacy generations. Refresh or rotate creates a signed,
-location-bound generation. The limits of legacy integrity checks are described under
-[local storage tampering](#t-9-local-storage-read-or-tamper).
+Keeper validates existing state before committing a storage migration. Operations remain unavailable during migration. If validation fails, the peer remains sealed, including during auto-unseal. Refresh or rotation writes a signed generation that binds the key material to its storage location. [Local storage tampering](#t-9-local-storage-read-or-tamper)
 
 The signed initialization envelope binds the peer id and quorum tuple after unseal. Integrity and HMAC version pointers are checked against the latest stored version. Integrity-key rotation retains historical public keys but removes historical private keys.
 
@@ -104,6 +110,14 @@ Browser to control-plane client:
 
 Keeper does not serve a bundled UI. A separately hosted browser client calls the authenticated
 public APIs. Its operator controls browser session handling and content security headers.
+
+Entropy providers to Keeper:
+
+Keeper receives processed output from the strong random provider configured in the JVM and from PKCS#11 when HSM entropy is configured. HSM entropy can be used with Shamir sealing. Each provider is responsible for the health of its entropy source. [Randomness threats](#t-19-weak-or-unavailable-randomness)
+
+Build to production artifact:
+
+The selected profile determines the modules and security components in the artifact. The build checks calls to protected APIs against their declared owners. Services check identity, permissions, policy, approvals, and key state when admitting a request. [Build-time security](build-time-security.md)
 
 Build to native execution:
 
@@ -119,11 +133,11 @@ Test-image builds enable system fallback by default only for `linux/arm64`, whic
 
 Attack:
 
-An attacker uses a forged or stolen token to call signing, decrypt, lifecycle, or inventory APIs.
+An attacker uses a forged or stolen token to call signing, lifecycle, or inventory APIs.
 
 Mitigation:
 
-- JWT signature and `kid` are checked against JWKS.
+- Keeper selects a public key by `kid` from the JSON Web Key Set and verifies the JWT signature.
 - Audience, configured issuer, lifetime, and subject are checked.
 - Permissions are enforced per operation.
 - Key operations use key-scoped permissions such as `tkeeper.key.<keyId>.sign`.
@@ -158,6 +172,7 @@ An attacker tries to create or import a key with `arbitrary` authority and concr
 Mitigation:
 
 - `arbitrary` must be the only authority on a key.
+- Keeper rejects refresh or rotation to `arbitrary` when the active generation has a concrete authority. The check uses the active generation metadata and also applies when Keeper promotes a pending generation.
 - Concrete authorities require OCI references.
 - Authority ids are validated.
 - Authority policy is evaluated before signing starts.
@@ -205,19 +220,19 @@ Policy can only enforce the effects it can model. Raw bytes give policy almost n
 
 Attack:
 
-An attacker reuses approval proofs for another request or tries to submit duplicate approvers.
+An attacker submits the same approved request or protocol attempt twice. The attacker can also copy proofs to another operation or try to count the same approver twice.
 
 Mitigation:
 
-- Approvers sign a hash of the exact operation fields.
-- The hash includes nonce and timestamp.
+- Approver proofs bind to the operation hash, including the coordinator ID, nonce, and timestamp.
 - Duplicate approver keys are rejected.
-- A coordinator consumes the nonce only after enough signatures have verified and persists it across restarts for the configured approval TTL.
+- The coordinator consumes the nonce after all required proofs have verified and retains it across restarts for `keeper.nonce-ttl`.
+- After verifying the coordinator identity, proofs, and operation binding, each participating follower consumes the protocol attempt ID in its admission transaction. The follower retains that record across restarts. A retry needs a fresh ID and must fit within the original approval deadline and the follower's `keeper.approval.max-attempts` limit of 12 by default.
 - `m` must be at least `1`, and `m` cannot exceed `n`. A threshold of `1` authorizes any configured approver.
 
 Residual risk:
 
-Compromised approver keys can approve malicious requests. Store approver keys separately from TKeeper peers. Protocol retries reuse the same approval, so non-coordinator peers verify its signatures, request-field binding, and TTL but do not independently consume its nonce. A compromised coordinator that bypasses its own nonce check can replay a still-fresh approval with the same approved request fields. Current lifecycle and session checks still apply, but independent peer-side replay prevention is not provided.
+Compromised approver keys can approve malicious requests. Store approver keys separately from TKeeper peers. A compromised coordinator can use fresh attempt IDs for the same approved request while the approval is valid and participating followers have budget left. A different quorum may include followers with unused budget.
 
 ### T-7: byzantine peer during signing
 
@@ -240,22 +255,13 @@ Residual risk:
 
 Byzantine peers can interrupt sessions and make signing unavailable. Threshold ML-DSA cannot identify the responsible peer for every failure. A defect that exposes an MtA mask or permits reuse of FROST/GG20 signing state can invalidate the threshold confidentiality assumption. Affected key generations require rotation, not refresh.
 
-### T-8: byzantine peer during ECIES decrypt
+### T-8: policy downgrade during a key lifecycle operation
 
-Attack:
+An operator with rotation or refresh permissions can try to replace a key's authority or policy with a more permissive one.
 
-A peer returns a forged partial decrypt.
+Keeper rejects rotation or refresh from a concrete authority to `arbitrary`. Set the key's four-eye mode to `LENIENT` to require approval for rotation and refresh, including changes to the key's authorities. Keeper checks approvals against the current generation's policy. The approvals bind to the proposed authorities and policy. [Four-eye control](four-eye-control.md)
 
-Mitigation:
-
-- Each partial decrypt includes a DLEQ proof.
-- The coordinator verifies the proof against the ciphertext point, derived peer public share, and partial decrypt.
-- Bad partial decrypts are skipped and reported as imposters.
-- Decrypt succeeds only if enough honest partial decrypts remain.
-
-Residual risk:
-
-Too many unavailable or dishonest peers can stop decryption.
+Approvers can still authorize a weaker policy. Review the proposed authorities and policy before approving the operation.
 
 ### T-9: local storage read or tamper
 
@@ -272,13 +278,15 @@ Mitigation:
 
 Residual risk:
 
-Memory forensics against an unsealed keeper can expose runtime secrets. Signatures detect altered or relocated records, but they cannot by themselves detect a coherent same-location replay of an older record set. This includes replaying a key head with its matching key and metadata records, or rolling back the complete database.
+A host memory dump can expose runtime secrets on an unsealed peer running outside a TEE. In a confidential VM, host dumps cannot read the peer's private memory. Dumps taken inside the guest and plaintext data exported outside the TEE can still expose secrets. [Deployment trust boundary](#trust-boundaries)
 
-During the first upgrade from legacy V1 storage, TKeeper can authenticate the legacy ciphertext with the DEK and verify its signed metadata, but it cannot prove that an unbound ciphertext was not substituted before that migration. Relocation does not add a signature to that key material. It remains legacy until refresh or rotate.
+Signatures detect altered or relocated records, but they cannot by themselves detect a coherent same-location replay of an older record set. This includes replaying a key head with its matching key and metadata records, or rolling back the complete database.
 
-Pre-2.2 platform side-state and sessionless destroy-marker formats that do not embed their identity remain read-compatible until the corresponding key lifecycle rewrite. Relocating one fails later consistency checks or can force a fail-closed denial of service.
+For stored generations without a location-bound signature, Keeper can authenticate the ciphertext and verify signed metadata independently. Those checks cannot detect prior substitution of a different valid ciphertext under the same DEK. Migration preserves that limitation. Refresh or rotation writes a signed generation with the location binding.
 
-Verify and protect the existing database and backups before the first 2.2 unseal. Use host storage controls, encrypted swap, durable external audit export, an independently protected monotonic checkpoint where rollback detection is required, and protected backups.
+Keeper can read platform side-state and destroy markers whose stored format lacks an identity binding. Moving such a record can make the key unavailable when a consistency check fails.
+
+Verify the database and backups before migrating storage. Deployments that require rollback detection need an independently protected monotonic checkpoint. Host storage controls, encrypted swap, and external audit export protect the surrounding storage and evidence.
 
 ### T-10: unseal material compromise
 
@@ -341,7 +349,7 @@ Mitigation:
 - Lifecycle operations use separate permissions.
 - Destructive operations are audit-logged.
 - Key metadata and active generations are integrity-protected.
-- Refresh and rotate write a new signed generation and never overwrite a legacy generation in place.
+- Refresh and rotation write a new signed generation.
 - Threshold destroy commit and cancellation messages are accepted only from the peer that prepared the signed destroy session.
 - ECC refresh reshapes the existing secret shares without changing the public key. Rotate creates new key material.
 - ML-DSA refresh copies each peer's existing share and public key into the new generation unchanged. It does not replace shares or refresh cryptographic material. ML-DSA rotate runs a new DKG and creates a new key.
@@ -436,6 +444,38 @@ Residual risk:
 
 System libraries are deliberately not digest-checked when fallback is explicitly enabled. The flag is an operator trust decision, including for images on platforms without bundled crypto natives. This control covers these four app bootstrap libraries. It is not a global restriction on JVM native loading. The JVM, OS loader, transitive native dependencies, other native-using dependencies, build infrastructure, full artifact provenance, and protection of extracted files against a compromised host remain trusted deployment inputs. An attacker who can replace the compiled verifier and expected digests or control the running process is outside this control's boundary.
 
+### T-19: weak or unavailable randomness
+
+Weak or predictable randomness can expose key material or cause unsafe nonce reuse. A faulty or unavailable provider can also stop key operations.
+
+- Keeper and Anvil use a shared HMAC-DRBG with SHA-256 for key material, protocol nonces, and operation IDs. The generator takes 48 bytes from the JVM strong random provider and appends 48 bytes from the PKCS#11 generator when configured. [Entropy configuration](../deployment/configuration.md#entropy-sources)
+- Keeper reseeds the shared DRBG at startup and before every request for random bytes. The DRBG draws fresh bytes from every configured source at instantiation and on every reseed, including automatic reseeds by Bouncy Castle. Caller-supplied bytes enter as additional input.
+- Keeper checks instantiation, reseeding, and generation against a fixed NIST vector before installing the shared generator. The check runs every hour after the server starts. Each test uses a separate generator instance and pauses normal random output while it runs. A mismatch stops startup or disables random output for the life of the process. [NIST test vectors](https://csrc.nist.gov/Projects/Cryptographic-Algorithm-Validation-Program/Random-Number-Generators) and [DRBG health testing](https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-90Ar1.pdf#page=74)
+- An unavailable configured source fails startup or the current request. Keeper can retry that source in a later request. Invalid sample lengths and explicit health failures latch the generator in a failed state. A generic provider error can conceal a device health failure and is handled as source unavailability.
+
+At 256-bit security strength, instantiation without a separate nonce requires at least 384 bits of entropy. Reseeding requires at least 256 bits. Use the validated entropy estimate for the output of the configured provider API. [Nonce requirements](https://csrc.nist.gov/pubs/sp/800/90/a/r1/final)
+
+- If Keeper uses only the OS source, its 48-byte sample meets the entropy requirement when the source is validated under `SP 800-90B` and the sample supplies at least 384 bits at instantiation or 256 bits at reseed.
+- If Keeper uses OS and HSM entropy, both sources must be validated under `SP 800-90B` and independent of each other. Their combined input meets the entropy requirement when the sum credited under the selected `SP 800-90C` construction reaches the same thresholds. [Entropy accounting](https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-90C.pdf#page=40)
+
+Noise-source health checks belong to the entropy providers.
+
+### T-20: timing leakage in cryptographic operations
+
+TKeeper's signing primitives use constant-time routines for secret scalar arithmetic across all supported curves. Key tweaks use fixed-width scalar import and modular addition. Plain and threshold ML-DSA use constant-time, fixed-width polynomial arithmetic. In GG20's MtA exchange, Paillier uses variable-time arithmetic to compute CRT residues during decryption (`mpz_tdiv_q` and `mpz_mod`) and to compute `lcm(p - 1, q - 1)` during biprime proof generation. Peers verify the proof using public inputs. [Anvil timing threat model](https://github.com/exploit-org/anvil/blob/main/THREAT_MODEL.md#441-timing-leakage-on-secret-operations)
+
+Each GG20 participant generates a fresh Paillier key pair at session start. With `t` participants, the MtA exchange performs at most `2(t - 1)` decryptions per key. Even in a 40-participant session with 78 decryptions per key, recovering `p` and `q` appears impractical for a passive observer on the same host who sees only the total duration of each decryption.
+
+### T-21: accidental bypass of build boundaries
+
+When adding a feature, a developer can accidentally break an existing security guarantee by omitting a required guard or calling a protected operation directly from a request handler.
+
+- The build checks that the modules and required security components match the selected profile. Required components include approval guards and the DRBG self-test that runs at startup.
+- Keeper starts with the service registry generated for that profile. Runtime service discovery and late binding are off. Bytecode checks restrict registry creation to the Keeper bootstrap.
+- Bytecode checks reject unauthorized calls to protected operations and storage APIs. The artifact profile also rejects forbidden classes and code references. Packaging runs the checks against the final JAR.
+
+The build, rules, and dependencies are trusted. Runtime authorization and peer verification remain necessary. [Build-time security](build-time-security.md)
+
 ### ECC share recovery
 
 ECC recovery hides an honest helper's contribution from a target colluding with up to
@@ -445,30 +485,26 @@ Recovery retries reuse the contribution for that session. New sessions use fresh
 masks. The signed session context prevents reuse across different targets or helper sets.
 Reusing a mask across those contexts could expose a helper's share.
 
-The arithmetic used for ECC recovery is not formally verified as constant-time. Timing and
-microarchitectural attacks from another process on the same host remain outside this protocol's
-threat model. Protect recovery hosts as part of the key-custody boundary.
+Treat recovery hosts as part of the key-custody boundary because blinding protects specific calculations within the recovery operation. [Timing leakage](#t-20-timing-leakage-in-cryptographic-operations)
 
 ## Security properties
-
-The build checks the selected modules, required security components, and restrictions
-on access to key storage and protected operations. Production artifacts reject
-failure-injection controls. See [Build-time security](build-time-security.md) for
-artifact selection and deployment checks.
 
 | Property | Mechanism |
 | --- | --- |
 | No unilateral key use in threshold mode | `t-of-n` threshold protocols |
-| No key reconstruction in normal threshold flows | FROST, GG20, threshold ML-DSA, and threshold ECIES use shares |
-| Raw signing isolated | `arbitrary` cannot be mixed with concrete authorities |
+| No key reconstruction during threshold signing | FROST, GG20, and threshold ML-DSA use shares |
+| Raw signing isolated | exclusive `arbitrary` authority and a check against changing concrete authorities to `arbitrary` |
 | Typed signing policy | authorities validate command fields before signing |
 | Authority immutability | digest-pinned OCI references |
 | Binding for four-eye approvals | approver signatures over operation hash |
-| Byzantine detection | protocol proofs, DLEQ checks, imposter reporting |
+| Four-eye replay protection | single-use coordinator nonce and persistent per-follower attempt IDs and budgets |
+| Byzantine detection | protocol proofs and imposter reporting |
 | Sealed state | protected operations refused until unseal |
 | Storage confidentiality | DEK/KEK envelope encryption |
 | Storage integrity | signed key and metadata records |
 | Audit integrity | integrity-key signatures over encoded events |
+| Shared random generator detects known-answer and reported source failures | startup and hourly DRBG tests, required configured inputs, process-lifetime failure latch |
+| Production build boundaries | selected-profile inventory, mandatory security components, bytecode checks for protected calls |
 | Embedded native integrity and fail-closed selection | compiled SHA-256 inventory, verification before load, explicit system opt-in only for absent variants |
 
 ## Operational checklist
