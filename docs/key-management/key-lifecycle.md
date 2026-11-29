@@ -22,6 +22,8 @@ Body:
 
 `authorities` is a JSON array of digest-pinned OCI references. Keeper reads each authority ID from its document and stores the resolved ID in key metadata. These authorities define what the key identity can authorize.
 
+When `keeper.authority.arbitrary.enabled = true`, pass `["arbitrary"]` to create a raw-signing key or retain its authority during refresh or rotation. If the active generation has a concrete authority, requesting `["arbitrary"]` on refresh or rotation returns `INVALID_AUTHORITY`. [Raw signing](../signing-and-authorities/arbitrary-and-typed.md#raw-signing)
+
 Modes:
 
 | Mode | Meaning |

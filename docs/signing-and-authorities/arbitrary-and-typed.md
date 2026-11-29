@@ -2,7 +2,7 @@
 
 ## Raw signing
 
-`arbitrary` signs raw bytes after key access checks. Enable it with `keeper.authority.arbitrary.enabled = true` and attach it as the key's only authority. It does not check semantic policy for those bytes.
+`arbitrary` signs raw bytes after key access checks. Set `keeper.authority.arbitrary.enabled = true` and pass `["arbitrary"]` as the only authority. A key created with `arbitrary` can keep it through refresh or rotation. Keeper rejects refresh or rotation to `arbitrary` when the active generation has a concrete authority. [Key lifecycle](../key-management/key-lifecycle.md)
 
 ## Typed JSON
 
