@@ -17,6 +17,7 @@ class DockerNativeModule {
     private static final Set<String> NATIVE_PACKAGES = Set.of(
             "org/exploit/bigint",
             "org/exploit/bigint/gmp/bindings",
+            "org/exploit/crypto/paillier/zk/support",
             "org/exploit/ecc/secp256k1",
             "org/exploit/ecc/secp256k1/bindings",
             "org/exploit/internal/buffer",
