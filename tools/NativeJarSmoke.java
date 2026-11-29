@@ -12,8 +12,9 @@ class NativeJarSmoke {
             throw new IllegalStateException("Jar target is " + args[0] + ", but this JVM runs on " + actual);
         }
 
+        load("org.exploit.keeper.bootstrap.ContainerRuntime", "verify");
+
         if (args.length > 1 && args[1].equals("container")) {
-            load("org.exploit.keeper.bootstrap.ContainerRuntime", "verify");
             verifyBase64();
             verifyNativeAccess();
         }

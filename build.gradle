@@ -572,8 +572,7 @@ tasks.register('smokeTargetJar', Exec) {
         languageVersion = org.gradle.jvm.toolchain.JavaLanguageVersion.of(25)
     }
     executable = java25.get().executablePath.asFile.absolutePath
-    args '--enable-native-access=ALL-UNNAMED',
-            "-Dkeeper.native.allow-system=${providers.gradleProperty('keeper.native.allow-system').orElse('false').get()}",
+    args "-Dkeeper.native.allow-system=${providers.gradleProperty('keeper.native.allow-system').orElse('false').get()}",
             '-cp', tasks.named('shadowJar').get().archiveFile.get().asFile.absolutePath,
             'tools/NativeJarSmoke.java',
             nativeTarget

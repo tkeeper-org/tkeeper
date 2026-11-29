@@ -121,6 +121,8 @@ Set `JAVA_TOOL_OPTIONS=-Djava.library.path=/path/to/libs` for a standalone
 run. A cross build needs this smoke command run on the target OS/CPU. It cannot validate
 native loading on the build host.
 
+Keeper rejects `--enable-native-access=ALL-UNNAMED` at startup.
+
 ## Feature and platform matrix
 
 | Need | Feature selector | Platform selector |
@@ -294,14 +296,3 @@ Rebuild with the required platform:
 ```bash
 ./gradlew :build -Pkeeper.features=evm -Pkeeper.platforms=ecc
 ```
-
-### Native access warning
-
-Add:
-
-```text
---enable-native-access=ALL-UNNAMED
-```
-
-This flag applies to standalone `java -jar` launches. The production image configures
-native access through its launcher.
