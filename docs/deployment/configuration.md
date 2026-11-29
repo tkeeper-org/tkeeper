@@ -126,6 +126,7 @@ Common fields:
 | `keeper.recovery` | Recovery-only runtime mode. Defaults to `false` |
 | `keeper.authority.arbitrary.enabled` | Enables raw `arbitrary` signing. Defaults to `false` |
 | `keeper.approval.ttl` | Four-eye approval lifetime |
+| `keeper.approval.max-attempts` | Maximum protocol attempts per four-eye approval on each follower. Defaults to `12`, range `1` to `1024` |
 | `keeper.webauthn.enabled` | Enables approver registration. Defaults to `false` |
 | `keeper.webauthn.rp-id`, `rp-name`, `origins` | Registration RP and exact browser origins |
 | `keeper.webauthn.registration-ttl` | Registration session lifetime. Defaults to `5m`, positive and at most `10m` |

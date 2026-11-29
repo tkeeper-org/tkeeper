@@ -110,7 +110,7 @@ seconds: `(approvals.timestamp + keeper.approval.ttl) / 1000`, truncated to whol
 Repeated preparation or a corrected proof does not renew that window. An expired envelope
 needs a fresh nonce, timestamp, and proofs. See [approval deadlines](../api-reference/configuration.md#approval-deadlines).
 
-Threshold protocol retries reuse the same approval. Non-coordinator peers verify its signatures, approved request fields, and TTL without independently consuming the nonce. If the coordinator is compromised, it can replay an approval with those same fields only while it remains fresh. See the threat model.
+Threshold protocol retries reuse the approval and carry a fresh session or attempt ID. After verifying the approval, each follower records the attempt in its admission transaction, scoped to `approvals.keeperId` and `approvals.nonce`. The follower retains that record across restarts. A follower rejects a duplicate ID, exhausted `keeper.approval.max-attempts` budget, or expired approval. The default is 12 attempts per follower for each approval, all within the original deadline.
 
 The coordinator peer id in `approvals.keeperId` must match the peer coordinating the operation.
 
