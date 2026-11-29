@@ -18,9 +18,10 @@ dependencies {
     compileOnly(project(':platform-ecc'))
     compileOnly(project(':platform-pqc'))
     compileOnly(project(':features:ecies'))
-    compileOnly 'org.exploit.anvil:t-ecdsa:0.3.2'
-    compileOnly 'org.exploit.anvil:t-schnorr:0.3.2'
-    compileOnly 'org.exploit.anvil:t-mldsa:0.3.2'
+    compileOnly enforcedPlatform(rootProject.anvilBom)
+    compileOnly 'org.exploit.anvil:t-ecdsa'
+    compileOnly 'org.exploit.anvil:t-schnorr'
+    compileOnly 'org.exploit.anvil:t-mldsa'
     compileOnly 'org.bouncycastle:bcprov-jdk18on:1.85.2'
 
     kapt project(':build-tools:helidon-codegen')

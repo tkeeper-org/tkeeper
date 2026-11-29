@@ -21,16 +21,17 @@ dependencies {
     testImplementation(testFixtures(project(':')))
     compileOnly(project(':'))
 
-    api 'org.exploit.anvil:ecc-secp256k1:0.3.2'
-    api 'org.exploit.anvil:ecc-ed25519:0.3.2'
-    api 'org.exploit.anvil:ecc-p256:0.3.2'
+    api enforcedPlatform(rootProject.anvilBom)
+    api 'org.exploit.anvil:ecc-secp256k1'
+    api 'org.exploit.anvil:ecc-ed25519'
+    api 'org.exploit.anvil:ecc-p256'
 
-    implementation 'org.exploit.anvil:t-ecdsa:0.3.2'
-    implementation 'org.exploit.anvil:t-schnorr:0.3.2'
-    implementation 'org.exploit.anvil:frost-ed25519:0.3.2'
-    implementation 'org.exploit.anvil:frost-secp256k1:0.3.2'
-    implementation 'org.exploit.anvil:frost-p256:0.3.2'
-    implementation 'org.exploit.anvil:zk-dlog:0.3.2'
+    implementation 'org.exploit.anvil:t-ecdsa'
+    implementation 'org.exploit.anvil:t-schnorr'
+    implementation 'org.exploit.anvil:frost-ed25519'
+    implementation 'org.exploit.anvil:frost-secp256k1'
+    implementation 'org.exploit.anvil:frost-p256'
+    implementation 'org.exploit.anvil:zk-dlog'
 
     kapt project(':build-tools:helidon-codegen')
     kapt 'io.helidon.codegen:helidon-codegen-apt:4.5.6'

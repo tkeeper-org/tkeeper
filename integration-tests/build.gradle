@@ -32,8 +32,8 @@ dependencies {
         exclude group: 'com.google.protobuf', module: 'protobuf-javalite'
     }
     testFixturesApi('org.web3j:core:4.12.3')
-    testFixturesApi enforcedPlatform('org.exploit.anvil:bom:0.3.2')
-    testFixturesApi platform('org.exploit.signet:bom:0.1.0')
+    testFixturesApi enforcedPlatform(rootProject.anvilBom)
+    testFixturesApi platform(rootProject.signetBom)
     testFixturesApi 'org.exploit.signet:tron'
     testFixturesApi 'org.exploit.signet:xrp'
     testFixturesApi 'org.exploit.signet:solana'

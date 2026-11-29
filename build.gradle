@@ -21,6 +21,9 @@ def mainClassName = 'org.exploit.keeper.TKeeperKt'
 group = 'org.exploit'
 version = '4.2.0'
 
+ext.anvilBom = 'org.exploit.anvil:bom:0.4.0'
+ext.signetBom = 'org.exploit.signet:bom:0.1.5'
+
 repositories {
     mavenCentral()
 }
@@ -73,7 +76,7 @@ def alignedRuntimeVersions = [
         'org.apache.httpcomponents.client5:httpclient5'   : '5.6.4',
         'org.apache.httpcomponents.core5:httpcore5'       : '5.4.4',
         'org.apache.httpcomponents.core5:httpcore5-h2'    : '5.4.4',
-        // t-mldsa:0.3.2 still uses org.bouncycastle.pqc.crypto.mldsa, removed in 1.86.
+        // Anvil t-mldsa uses org.bouncycastle.pqc.crypto.mldsa, removed in 1.86.
         'org.bouncycastle:bcprov-jdk18on'                 : '1.85.2',
         'org.jetbrains.kotlin:kotlin-reflect'             : '2.4.20',
         'org.jetbrains.kotlin:kotlin-stdlib'              : '2.4.20',
@@ -378,7 +381,7 @@ dependencies {
     api 'org.rocksdb:rocksdbjni:10.2.1'
     api 'org.exploit:secure-buffer:0.1.0'
 
-    api enforcedPlatform('org.exploit.anvil:bom:0.3.2')
+    api enforcedPlatform(anvilBom)
     api 'org.exploit.anvil:bigint'
     api 'org.exploit.anvil:shamir'
     api 'org.exploit.anvil:xchacha20-poly1305'

@@ -17,7 +17,7 @@ subprojects {
 
         dependencies {
             api platform('com.fasterxml.jackson:jackson-bom:2.22.4')
-            api platform('org.exploit.signet:bom:0.1.4')
+            api platform(rootProject.signetBom)
             testImplementation platform('org.junit:junit-bom:6.0.0')
             testImplementation 'org.junit.jupiter:junit-jupiter'
             testImplementation project(':edict:core')
