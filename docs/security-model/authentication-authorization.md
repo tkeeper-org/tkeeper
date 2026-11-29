@@ -65,15 +65,119 @@ auth {
 Tokens must contain:
 
 - `sub`
-- `aud`
 - `exp`
-- `permissions` as a string list claim
+- the audience claim, `aud` by default
 
 If `auth.jwt.issuer` is configured, `iss` must match it. Configure issuer in production.
 
-`aud` may be a value or an array. TKeeper checks that it contains `auth.jwt.audience`.
+The audience claim may be a value or an array. TKeeper checks that it equals or contains
+`auth.jwt.audience`.
 
 `nbf` is optional. When present, TKeeper rejects the token before that time.
+
+### Claims
+
+Settings that read token claims live in `auth.jwt.claims`:
+
+```hocon
+auth.jwt {
+  issuer   = "https://issuer.example"
+  audience = "tkeeper"
+
+  claims {
+    audience-claim = "aud"                                      # claim compared with audience
+
+    required {                                                  # claims that must equal these strings
+      tid = "11111111-2222-3333-4444-555555555555"
+    }
+
+    permissions {
+      from = [
+        "permissions",                                          # top-level claim name
+        "/resource_access/tkeeper/roles",                       # JSON Pointer when it starts with "/"
+        { claim = "cognito:groups", prefix = "prod:" }          # keep only values starting with "prod:"
+      ]
+      deny = ["tkeeper.key.*.destroy", "tkeeper.system.init"]   # never granted through a token
+    }
+  }
+}
+```
+
+Every key is optional. Without the block, TKeeper compares `aud` with `audience` and reads
+permissions from the `permissions` claim.
+
+#### Audience claim
+
+`audience-claim` names the top-level claim compared with `auth.jwt.audience`. Change it when the
+identity provider does not put the client in `aud`. Amazon Cognito access tokens contain the app
+client ID in `client_id` and set `aud` only when the client requests a resource binding:
+
+```hocon
+auth.jwt {
+  issuer   = "https://cognito-idp.eu-central-1.amazonaws.com/eu-central-1_AbCdEf"
+  audience = "<app-client-id>"
+
+  claims {
+    audience-claim = "client_id"
+    required { token_use = "access" }
+  }
+}
+```
+
+Cognito ID tokens have no `client_id` claim, so they fail the audience check. `token_use` rejects
+them a second time.
+
+#### Required claims
+
+`required` lists top-level claims that must be strings equal to the configured values. Use it to
+bind tokens to a tenant or token type when `iss` and the audience alone are shared.
+
+Quote claim names that contain `:` or `.`, such as `"cognito:groups" = "member"`.
+TKeeper checks required claims after the signature for every JWT use, including grant issuance.
+
+#### Permission claims
+
+`permissions.from` lists the claims that contain permission patterns. Identity providers that cannot
+add a `permissions` claim can use roles or groups instead.
+
+For each configured claim, TKeeper:
+
+1. Reads a string array, or a space-separated string such as `scope`. Other value types and
+   non-string array items are ignored.
+2. With `prefix`, keeps only values that start with it and removes the prefix. A negative value
+   puts the prefix first: `prod:-tkeeper.key.hot-wallet.sign`.
+3. Keeps values that start with `tkeeper.` or `-tkeeper.` and ignores everything else, such as
+   `offline_access` or roles of other applications.
+
+The result is the union of all configured claims plus each `deny` entry as a negative permission.
+A negative permission from any source rejects the matching request. `deny` entries must start with
+`tkeeper.` and are written without `-`. A token cannot remove them, so use `deny` for operations
+that must never be granted through the identity provider.
+
+A token whose kept values contain an invalid pattern is rejected with `UNAUTHENTICATED` and the
+details `Invalid permission claim`. TKeeper does not drop the invalid value, because dropping a
+negative permission would widen access. The log records the rejected pattern.
+
+TKeeper gives a configured claim the same authority as the identity provider signature. Configure
+only claims that administrators control, such as Entra ID app roles, Keycloak client roles, and Auth0
+API permissions. Do not use attributes that users can edit, such as writable Cognito `custom:`
+attributes or Okta profile attributes, or Entra ID group names created through self-service.
+
+Prefer claims scoped to one client. Cognito groups and Keycloak realm roles apply to the whole
+user pool or realm. When several environments share one, give each environment its own `prefix`.
+
+Every peer validates forwarded tokens with its own configuration. Use the same `auth.jwt` block on
+all peers.
+
+| Identity provider | `audience-claim` | `permissions.from` |
+| --- | --- | --- |
+| Auth0 with RBAC | `aud` (default) | `permissions` (default) |
+| Entra ID | `aud` (default) | `roles` from app roles; app roles are issued to users and to client-credentials applications |
+| Keycloak | `aud` (default), with an audience mapper | `/resource_access/<client-id>/roles` from client roles |
+| Cognito | `client_id`, with `required { token_use = "access" }` | `{ claim = "cognito:groups", prefix = "<environment>:" }` |
+
+Assign the permission pattern itself as the role or group value, such as an Entra ID app role
+with the value `tkeeper.key.cold-*.sign`.
 
 ## Permission model
 
@@ -99,6 +203,9 @@ tkeeper.key.*.*
 ```
 
 Wildcards match dot-separated permission segments. `tkeeper.key.*.sign` matches `tkeeper.key.wallet.sign`, but not `tkeeper.key.team.wallet.sign`.
+
+Pattern segments contain lowercase letters, digits, `-`, `:` and at most one `*`. Empty segments,
+`**`, and other characters are rejected because such a pattern could never match a permission.
 
 Negative permissions remove access granted by a broader permission:
 
@@ -180,6 +287,18 @@ Forwarded bearer credentials remain visible to a malicious recipient peer. Use s
 
 The token is missing, invalid, expired, has the wrong issuer or audience, or is signed by a key not present in JWKS.
 
+`Invalid audience` means the claim named by `auth.jwt.claims.audience-claim` is missing or does not
+contain `auth.jwt.audience`. `Invalid claim: <name>` means a required claim is missing or differs
+from `auth.jwt.claims.required`.
+`Invalid permission claim` means a kept permission value is not a valid pattern; the TKeeper log
+names it.
+
 ### `ACCESS_DENIED`
 
-The token is valid, but the `permissions` claim does not allow the operation. Check negative permissions too. A matching negative permission rejects the request even when a broad grant matches.
+The token is valid, but its permissions do not allow the operation. The details contain the missing
+permission: `Missing permission: tkeeper.key.hot-wallet.sign`. Check negative
+permissions and `auth.jwt.claims.permissions.deny` too. A matching negative permission rejects the request
+even when a broad grant matches.
+
+`GET /v1/keeper/control/me` returns the permissions TKeeper resolved for the token, including local
+deny entries. Values ignored by the claim, prefix, or namespace rules do not appear there.

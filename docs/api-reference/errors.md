@@ -33,7 +33,7 @@ Fields:
 | Error | Usually means | First check |
 | --- | --- | --- |
 | `UNAUTHENTICATED` | no accepted client identity | token/header/JWKS |
-| `ACCESS_DENIED` | client lacks required permission | permission claim and negative grants |
+| `ACCESS_DENIED` | client lacks required permission | `details` contains the permission; check permission claims, negative grants, and `auth.jwt.claims.permissions.deny` |
 | `INVALID_APPROVER`, `INVALID_APPROVER_REF` | invalid registration, metadata, or full ref | id, key material, UTF-8 byte limits, digest format |
 | `APPROVER_NOT_FOUND` | exact ref is absent from this node's registry | node and complete ref |
 | `APPROVER_ALREADY_REGISTERED` | normalized key belongs to another id | existing registrar assignment |

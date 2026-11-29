@@ -85,6 +85,7 @@ The functional suite is split by boundary:
 | `FailureInjectionTests` | corruption, malicious signing packages, transcript mutations, ECC/PQC DKG and FROST/GG20/ML-DSA protocol-order violations, sequential replay, eight-way transition races, in-flight protocol restarts, demotion, and consistency repair |
 | `RecoveryFailureInjectionTests` | production-TLS 3-of-5 ECC/PQC recovery, two differently damaged peers, explicit healthy helpers, mode restarts, full historical state and Approvers rebuild, WebAuthn runtime/certificates, destroyed generations, transaction rollback, prefix isolation, and post-recovery signing |
 | `ProductionTransportSecurityTests` | generated PKI, public HTTPS/JWT, HTTPS JWKS rotation, internal mTLS/SPKI, and fail-closed startup variants |
+| `JwtPermissionClaimsTests` | production-image Cognito-style JWT audience from `client_id`, permissions from roles, JSON Pointer and prefixed group claims, namespace filtering, token and local deny, invalid patterns, required claims, resolved identity, and startup rejection |
 | `QuorumPromotionTests` | mono-to-threshold promotion |
 | `KeyImportTests` | trusted-dealer import |
 | `FourEyeControlTests` | approval binding and replay rejection |

@@ -336,9 +336,39 @@ auth {
 
 When `issuer` is configured, it must match the token `iss` claim. Configure it in production to bind tokens to the expected identity provider.
 
-`audience` must be present in the token `aud` claim. Tokens must contain `exp`. `nbf` is honored when present.
+`audience` must be present in the token audience claim, `aud` by default. Tokens must contain
+`exp`. `nbf` is honored when present.
 
 `clock-skew` defaults to `15s` and must not be negative.
+
+Optional claim settings live in `auth.jwt.claims`:
+
+```hocon
+auth.jwt.claims {
+  audience-claim = "client_id"
+
+  required {
+    token_use = "access"
+  }
+
+  permissions {
+    from = ["roles", { claim = "cognito:groups", prefix = "prod:" }]
+    deny = ["tkeeper.key.*.destroy"]
+  }
+}
+```
+
+| Field | Default | Rule |
+| --- | --- | --- |
+| `audience-claim` | `aud` | top-level claim compared with `audience`; a string must equal it, an array must contain it |
+| `required.<name>` | none | non-empty string; the token claim must equal it |
+| `permissions.from` | `["permissions"]` | non-empty list of claim names, JSON Pointers starting with `/`, or `{ claim, prefix }` objects |
+| `permissions.deny` | `[]` | patterns starting with `tkeeper.`, applied as negative permissions to every token |
+
+Invalid entries fail startup with the field path:
+`auth.jwt.claims.permissions.deny[0] must start with 'tkeeper.'`. See
+[Authentication and authorization](../security-model/authentication-authorization.md#claims)
+for the resolution rules.
 
 Remote `jwks-location` and OIDC discovery URLs must use HTTPS. A local JWK set file or
 `file:` URI is also supported. OIDC callbacks must use HTTPS, except for loopback callbacks
