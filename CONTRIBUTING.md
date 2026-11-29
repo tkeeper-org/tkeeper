@@ -74,6 +74,11 @@ Declare access at the protected API with `@RestrictedResource`:
 fun coordinate(request: Sign): CalculatedSignature
 ```
 
+A controller can appear in `owners` on an entry point that checks permissions
+and admits the operation. Set `operationAction = true` on a protected action
+that runs after admission. Packaging rejects an external or internal controller
+listed as an action owner, even if the action is unused.
+
 The compiler retains declarations in class files. Packaging checks them before
 generating the app service registry and again in the final JAR.
 
