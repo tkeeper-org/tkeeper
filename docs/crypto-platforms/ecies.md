@@ -1,5 +1,9 @@
 # ECIES
 
+**To be removed in v5 series.**
+
+Use post-quantum encryption for data that requires long-term confidentiality. An attacker can store ECIES ciphertext today and decrypt it later with a quantum computer capable of solving the elliptic-curve discrete logarithm problem. [NIST guidance on post-quantum cryptography](https://www.nist.gov/cybersecurity-and-privacy/what-post-quantum-cryptography)
+
 ECIES encrypts data for a TKeeper key and decrypts it under the key's access controls. It combines an ElGamal-style key encapsulation mechanism with an authenticated payload cipher.
 
 Encryption uses only the public key and does not require peer participation. In `mono`, decryption uses the local private key. In `threshold`, a quorum supplies partial decrypts. The coordinator checks each DLEQ proof before combining the partial decrypts without reconstructing the private key.
