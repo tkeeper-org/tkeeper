@@ -73,7 +73,7 @@ Example:
 java \
   -Dkeeper.config.location=/etc/tkeeper \
   -Dkeeper.dev.config.location=/etc/tkeeper \
-  -jar build/libs/tkeeper-4.2.0.jar
+  -jar build/libs/tkeeper-4.3.0.jar
 ```
 
 Minimal node config:

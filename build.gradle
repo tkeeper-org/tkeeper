@@ -19,7 +19,7 @@ plugins {
 def mainClassName = 'org.exploit.keeper.TKeeperKt'
 
 group = 'org.exploit'
-version = '4.2.0'
+version = '4.3.0'
 
 ext.anvilBom = 'org.exploit.anvil:bom:0.4.0'
 ext.signetBom = 'org.exploit.signet:bom:0.1.5'
