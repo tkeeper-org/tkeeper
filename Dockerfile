@@ -15,14 +15,16 @@ COPY tools/verify-docker-jar.sh tools/DockerNativeModule.java tools/NativeJarSmo
 RUN case "${TKEEPER_PROFILE}" in production|production-test) ;; *) echo "Unsupported production Docker profile" >&2; exit 1 ;; esac \
  && sh verify-docker-jar.sh /tmp/tkeeper.jar "${TKEEPER_PROFILE}" "${TKEEPER_JAR_SHA256}" \
  && java DockerNativeModule.java tkeeper.jar tkeeper-native.jar \
+ && chmod 0444 tkeeper.jar tkeeper-native.jar \
  && javac -d /tmp NativeJarSmoke.java
 
 FROM java-base AS java-runtime
 
 RUN jvm_version=$(rpm -q --qf '%{VERSION}-%{RELEASE}' java-25-openjdk-devel) \
- && microdnf install -y --setopt=install_weak_deps=0 "java-25-openjdk-jmods-${jvm_version}" \
+ && microdnf install -y --setopt=install_weak_deps=0 "java-25-openjdk-jmods-${jvm_version}" binutils \
  && jlink --add-modules java.desktop,java.naming,java.net.http,java.security.jgss,java.sql,jdk.crypto.ec,jdk.crypto.cryptoki,jdk.localedata,jdk.management,jdk.net,jdk.unsupported,jdk.zipfs \
       --no-header-files --no-man-pages --output /opt/tkeeper-java \
+ && find /opt/tkeeper-java -name '*.so' -type f -exec strip --strip-debug {} + \
  && cp -aL "$JAVA_HOME/conf/." /opt/tkeeper-java/conf/ \
  && ln -sf /etc/pki/java/cacerts /opt/tkeeper-java/lib/security/cacerts \
  && microdnf clean all
@@ -57,7 +59,7 @@ RUN java \
  && chown root:root /deployments \
  && chmod 0755 /deployments \
  && chmod 0555 /usr/local/bin/tkeeper-run \
- && chmod 0444 /deployments/tkeeper.jar /deployments/tkeeper-native.jar /deployments/*.options \
+ && chmod 0444 /deployments/*.options \
  && useradd --uid 185 --gid 0 --create-home --home-dir /home/default --shell /sbin/nologin --no-log-init default \
  && chmod 0770 /home/default \
  && install -d -o 185 -g 0 -m 0775 /deployments/data \
