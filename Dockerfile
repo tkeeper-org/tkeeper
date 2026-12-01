@@ -1,4 +1,4 @@
-FROM registry.access.redhat.com/ubi9/openjdk-25:1.24 AS java-base
+FROM registry.access.redhat.com/ubi9/openjdk-25:1.24@sha256:b5480cc1e20a49b9d34b9a65f9c2af408cf880ecf945b0a0f598f9c03b20711a AS java-base
 USER 0
 
 FROM java-base AS java-build
@@ -29,15 +29,38 @@ RUN jvm_version=$(rpm -q --qf '%{VERSION}-%{RELEASE}' java-25-openjdk-devel) \
  && ln -sf /etc/pki/java/cacerts /opt/tkeeper-java/lib/security/cacerts \
  && microdnf clean all
 
-FROM registry.access.redhat.com/ubi9/ubi:9.7
+FROM registry.access.redhat.com/ubi9/ubi:9.7@sha256:e9a31af6530caffa3551f266c51a0d43b602e8f76a0dc12826dbeebceb487c92
 
 ARG TKEEPER_VERSION=dev
+ARG TKEEPER_RELEASE=1
+ARG TKEEPER_REVISION=unknown
+ARG TKEEPER_IMAGE=tkeeper
+ARG TKEEPER_TITLE="TKeeper"
+ARG TKEEPER_SUMMARY="TKeeper keeper peer"
+ARG TKEEPER_DESCRIPTION="TKeeper keeper peer: policy-governed threshold signing for AI agents, services and other non-human identities."
 ARG TKEEPER_TARGET=all
 
-LABEL maintainer="TKeeper Labs" \
-      app.name="tkeeper" \
-      org.opencontainers.image.title="tkeeper" \
-      org.opencontainers.image.version="${TKEEPER_VERSION}"
+LABEL name="tkeeper/${TKEEPER_IMAGE}" \
+      vendor="TKeeper Labs" \
+      maintainer="TKeeper Labs" \
+      version="${TKEEPER_VERSION}" \
+      release="${TKEEPER_RELEASE}" \
+      summary="${TKEEPER_SUMMARY}" \
+      description="${TKEEPER_DESCRIPTION}" \
+      io.k8s.display-name="${TKEEPER_TITLE}" \
+      io.k8s.description="${TKEEPER_DESCRIPTION}" \
+      io.openshift.tags="tkeeper,threshold-signing,mpc,keeper" \
+      url="https://github.com/tkeeper-org/tkeeper" \
+      vcs-ref="${TKEEPER_REVISION}" \
+      org.opencontainers.image.title="${TKEEPER_IMAGE}" \
+      org.opencontainers.image.description="${TKEEPER_SUMMARY}" \
+      org.opencontainers.image.vendor="TKeeper Labs" \
+      org.opencontainers.image.version="${TKEEPER_VERSION}" \
+      org.opencontainers.image.revision="${TKEEPER_REVISION}" \
+      org.opencontainers.image.source="https://github.com/tkeeper-org/tkeeper" \
+      org.opencontainers.image.licenses="Apache-2.0"
+
+COPY LICENSE.md /licenses/LICENSE.md
 
 ENV JAVA_HOME=/opt/tkeeper-java
 ENV PATH="/opt/tkeeper-java/bin:${PATH}"

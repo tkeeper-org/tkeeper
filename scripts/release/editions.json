@@ -1,0 +1,92 @@
+[
+  {
+    "image": "keeper-ai",
+    "title": "TKeeper AI",
+    "summary": "TKeeper AI: governed signing for AI agents and agentic payments",
+    "description": "TKeeper keeper peer for AI agents: policy-governed threshold signing for agent actions, MCP governance through Hub, and AP2 and Mastercard Verifiable Intent payment mandates.",
+    "features": "agentic-payments,mandate",
+    "platforms": "ecc",
+    "modules": [
+      "tkeeper",
+      "tkeeper.features.agentic_payments",
+      "tkeeper.features.agentic_payments.ap2",
+      "tkeeper.features.agentic_payments.mc_vi",
+      "tkeeper.features.mandate",
+      "tkeeper.platform_ecc"
+    ]
+  },
+  {
+    "image": "keeper-digital-assets",
+    "title": "TKeeper Digital Assets",
+    "summary": "TKeeper Digital Assets: threshold custody for digital assets",
+    "description": "TKeeper keeper peer for digital asset custody: policy-governed threshold signing of Bitcoin, EVM, Tron, XRP, Solana and Stellar transactions, with ECIES.",
+    "features": "digital-assets,ecies,mandate",
+    "platforms": "ecc",
+    "modules": [
+      "tkeeper",
+      "tkeeper.features.digital_assets.bitcoin",
+      "tkeeper.features.digital_assets.evm",
+      "tkeeper.features.digital_assets.solana",
+      "tkeeper.features.digital_assets.tron",
+      "tkeeper.features.digital_assets.xlm",
+      "tkeeper.features.digital_assets.xrp",
+      "tkeeper.features.ecies",
+      "tkeeper.features.mandate",
+      "tkeeper.platform_ecc"
+    ]
+  },
+  {
+    "image": "keeper-agentic-finance",
+    "title": "TKeeper Agentic Finance",
+    "summary": "TKeeper Agentic Finance: governed signing for AI agents that move digital assets",
+    "description": "TKeeper keeper peer for agentic finance: everything in TKeeper AI and TKeeper Digital Assets in one peer, for agents that pay and settle on chain.",
+    "features": "agentic-payments,digital-assets,ecies,mandate",
+    "platforms": "ecc",
+    "modules": [
+      "tkeeper",
+      "tkeeper.features.agentic_payments",
+      "tkeeper.features.agentic_payments.ap2",
+      "tkeeper.features.agentic_payments.mc_vi",
+      "tkeeper.features.digital_assets.bitcoin",
+      "tkeeper.features.digital_assets.evm",
+      "tkeeper.features.digital_assets.solana",
+      "tkeeper.features.digital_assets.tron",
+      "tkeeper.features.digital_assets.xlm",
+      "tkeeper.features.digital_assets.xrp",
+      "tkeeper.features.ecies",
+      "tkeeper.features.mandate",
+      "tkeeper.platform_ecc"
+    ]
+  },
+  {
+    "image": "keeper-pki",
+    "title": "TKeeper PKI",
+    "summary": "TKeeper PKI: threshold certificate authority with post-quantum signatures",
+    "description": "TKeeper keeper peer for PKI: policy-governed threshold X.509 certificate signing, plus ML-DSA post-quantum signatures for internal systems.",
+    "features": "x509,mandate",
+    "platforms": "ecc,pqc",
+    "modules": [
+      "tkeeper",
+      "tkeeper.features.authority_x509",
+      "tkeeper.features.mandate",
+      "tkeeper.platform_ecc",
+      "tkeeper.platform_pqc"
+    ]
+  },
+  {
+    "image": "keeper-recovery",
+    "title": "TKeeper Recovery",
+    "summary": "TKeeper Recovery: maintenance image for the share recovery ceremony",
+    "description": "TKeeper maintenance peer for restoring a damaged peer's key shares from helper peers. Run it only for the recovery window with keeper.recovery=true, never in normal service.",
+    "features": "recovery",
+    "platforms": "ecc,pqc",
+    "modules": [
+      "tkeeper",
+      "tkeeper.features.recovery",
+      "tkeeper.features.recovery.ecc",
+      "tkeeper.features.recovery.pqc",
+      "tkeeper.platform_ecc",
+      "tkeeper.platform_pqc"
+    ]
+  }
+]

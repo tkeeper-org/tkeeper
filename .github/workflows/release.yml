@@ -1,0 +1,370 @@
+name: Release
+
+# Publishes one image per keeper edition to quay.io/tkeeper/<image> for linux/amd64 and
+# linux/arm64, signed with cosign keyless, with an SPDX SBOM per architecture and SLSA
+# build provenance. scripts/release/editions.json lists the editions, their build-time
+# features and platforms, and the exact TKeeper modules each jar must contain.
+# Pushes to main publish nothing.
+#
+# A tag vX.Y.Z publishes X.Y.Z, X.Y (if this is the newest patch of X.Y) and latest
+# (if this is the newest release) in every edition repository. X.Y.Z is never
+# overwritten. Base images are pinned by digest, so fresh base images ship as a new
+# patch release. The tagged commit must have passed the Release Gate workflow on main.
+#
+# Untrusted build steps never hold registry credentials. Each image is built per
+# architecture on a native runner, pushed to a throwaway local registry, checked with
+# Red Hat preflight, and handed to the publish job as an OCI layout. Only the publish
+# job runs in the `release` environment, exchanges the GitHub OIDC token for a one-hour
+# Quay robot token, and pushes the exact bytes preflight checked.
+
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  # The Quay organization is also spelled out in the publish job's REPOSITORY.
+  QUAY_ROBOT: tkeeper+keeper_release
+  PREFLIGHT_VERSION: 1.23.0
+  SYFT_VERSION: 1.57.2
+
+jobs:
+  prepare:
+    name: Prepare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+      revision: ${{ steps.plan.outputs.revision }}
+      tags: ${{ steps.plan.outputs.tags }}
+      editions: ${{ steps.plan.outputs.editions }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Work out the version, tags and editions
+        id: plan
+        env:
+          REF_NAME: ${{ github.ref_name }}
+          REPOSITORY: ${{ github.repository }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version="${REF_NAME#v}"
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Version must look like 1.2.3, got '$version'"
+            exit 1
+          fi
+          revision="$(git rev-parse --verify "refs/tags/v$version^{commit}")"
+          if ! git merge-base --is-ancestor "$revision" origin/main; then
+            echo "::error::Tag v$version points to $revision, which is not on main"
+            exit 1
+          fi
+          declared="$(git show "$revision:build.gradle" | sed -n "s/^version = '\(.*\)'$/\1/p")"
+          if [ "$declared" != "$version" ]; then
+            echo "::error::Tag v$version does not match build.gradle ($declared)"
+            exit 1
+          fi
+
+          passed="$(curl -sSf -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/$REPOSITORY/actions/workflows/release-gate.yml/runs?head_sha=$revision&event=push&status=success&per_page=1" \
+            | jq -r .total_count)"
+          if [ "$passed" = "0" ]; then
+            echo "::error::Release Gate has not passed on main for $revision; wait for it or fix it, then push the tag again"
+            exit 1
+          fi
+
+          editions="$(git show "$revision:scripts/release/editions.json" | jq -c '[.[].image]')"
+
+          releases="$(git tag --list 'v*' | sed -n 's/^v\([0-9]*\.[0-9]*\.[0-9]*\)$/\1/p' | sort -V)"
+          minor="${version%.*}"
+          tags="$version"
+          if [ "$(grep "^${minor//./\\.}\." <<<"$releases" | tail -n 1)" = "$version" ]; then
+            tags="$tags $minor"
+          fi
+          if [ "$(tail -n 1 <<<"$releases")" = "$version" ]; then
+            tags="$tags latest"
+          fi
+
+          {
+            echo "version=$version"
+            echo "revision=$revision"
+            echo "tags=$tags"
+            echo "editions=$editions"
+          } >> "$GITHUB_OUTPUT"
+          echo "Publishing $version from $revision as: $tags" >> "$GITHUB_STEP_SUMMARY"
+          echo "Editions: $(jq -r 'join(", ")' <<<"$editions")" >> "$GITHUB_STEP_SUMMARY"
+
+  jar:
+    name: Jar (${{ matrix.image }})
+    needs: prepare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: true
+      matrix:
+        image: ${{ fromJSON(needs.prepare.outputs.editions) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ needs.prepare.outputs.revision }}
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Build and check the edition jars
+        env:
+          IMAGE: ${{ matrix.image }}
+        run: |
+          set -euo pipefail
+          edition="$(jq -c --arg image "$IMAGE" '.[] | select(.image == $image)' scripts/release/editions.json)"
+          features="$(jq -r .features <<<"$edition")"
+          platforms="$(jq -r .platforms <<<"$edition")"
+          out="$RUNNER_TEMP/jars"
+          for arch in amd64 arm64; do
+            ./gradlew --no-daemon prepareDocker \
+              "-Pkeeper.docker.features=$features" \
+              "-Pkeeper.docker.platforms=$platforms" \
+              "-Ptarget=linux-$arch"
+            mkdir -p "$out/$arch"
+            cp build/docker/production/tkeeper.jar "$out/$arch/tkeeper.jar"
+            python3 -I scripts/release/check-edition.py scripts/release/editions.json "$IMAGE" "$out/$arch/tkeeper.jar" \
+              | tee -a "$GITHUB_STEP_SUMMARY"
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: jar-${{ matrix.image }}
+          path: ${{ runner.temp }}/jars
+          if-no-files-found: error
+          retention-days: 1
+
+  image:
+    name: Image (${{ matrix.image }}, ${{ matrix.arch }})
+    needs: [prepare, jar]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: true
+      matrix:
+        image: ${{ fromJSON(needs.prepare.outputs.editions) }}
+        arch: [amd64, arm64]
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+            preflight-sha256: f90880b27b586529acab8b950b65bd2793557e4a679672cfc2376b9aeaeee138
+            syft-sha256: ad92bd3ec1b94a3df01d4d0aec199afa9c42b72e86da436ff5f837914d32706b
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+            preflight-sha256: f6af4e62e46e34e121128a6d98705e7cf7575dd10083eb828dc6ad518754e0b3
+            syft-sha256: 8efe605309c98798e1ee0cffdcf8c05ca26819b4cd44c0b03650f1e963e9bdb6
+    services:
+      registry:
+        image: registry:3@sha256:82f6ff4a7f982960c8aa51617fea3aabc485df6e55cce80d22deb1de36f1bc3c
+        ports:
+          - 5000:5000
+    env:
+      CANDIDATE: localhost:5000/${{ matrix.image }}:candidate
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ needs.prepare.outputs.revision }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: jar-${{ matrix.image }}
+          path: build/release
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          driver-opts: |
+            network=host
+            image=moby/buildkit:v0.35.1@sha256:baf6138eb8c37644800c7c913fba051e840ebb9ba13eaf92d92ef9a1712d0b4c
+      - name: Build the image
+        env:
+          IMAGE: ${{ matrix.image }}
+          ARCH: ${{ matrix.arch }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+          REVISION: ${{ needs.prepare.outputs.revision }}
+        run: |
+          set -euo pipefail
+          edition="$(jq -c --arg image "$IMAGE" '.[] | select(.image == $image)' scripts/release/editions.json)"
+          jar="build/release/$ARCH/tkeeper.jar"
+          docker buildx build \
+            --platform "linux/$ARCH" \
+            --file Dockerfile \
+            --build-arg "TKEEPER_JAR=$jar" \
+            --build-arg "TKEEPER_JAR_SHA256=$(sha256sum "$jar" | cut -d' ' -f1)" \
+            --build-arg "TKEEPER_TARGET=linux-$ARCH" \
+            --build-arg "TKEEPER_VERSION=$VERSION" \
+            --build-arg "TKEEPER_REVISION=$REVISION" \
+            --build-arg "TKEEPER_IMAGE=$IMAGE" \
+            --build-arg "TKEEPER_TITLE=$(jq -r .title <<<"$edition")" \
+            --build-arg "TKEEPER_SUMMARY=$(jq -r .summary <<<"$edition")" \
+            --build-arg "TKEEPER_DESCRIPTION=$(jq -r .description <<<"$edition")" \
+            --provenance=false \
+            --sbom=false \
+            --output "type=image,name=$CANDIDATE,push=true,registry.insecure=true,oci-mediatypes=true" \
+            .
+      - name: Install preflight and syft
+        env:
+          ARCH: ${{ matrix.arch }}
+          PREFLIGHT_SHA256: ${{ matrix.preflight-sha256 }}
+          SYFT_SHA256: ${{ matrix.syft-sha256 }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          curl -sSfL -o preflight \
+            "https://github.com/redhat-openshift-ecosystem/openshift-preflight/releases/download/$PREFLIGHT_VERSION/preflight-linux-$ARCH"
+          echo "$PREFLIGHT_SHA256  preflight" | sha256sum --check --strict
+          chmod 0755 preflight
+          curl -sSfL -o syft.tar.gz \
+            "https://github.com/anchore/syft/releases/download/v$SYFT_VERSION/syft_${SYFT_VERSION}_linux_$ARCH.tar.gz"
+          echo "$SYFT_SHA256  syft.tar.gz" | sha256sum --check --strict
+          tar -xzf syft.tar.gz syft
+      - name: Check the image with Red Hat preflight
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          # preflight prints its JSON results to stdout and its log to stderr.
+          results="$RUNNER_TEMP/preflight-results.json"
+          "$RUNNER_TEMP/preflight" check container "$CANDIDATE" \
+            --insecure --platform "$ARCH" --artifacts "$RUNNER_TEMP/preflight-artifacts" > "$results"
+          {
+            jq -r '(.results.passed // [])[] | "- PASSED \(.name)"' "$results"
+            jq -r '(.results.failed // [])[] | "- FAILED \(.name): \(.suggestion // .help // .description)"' "$results"
+            jq -r '(.results.errors // [])[] | "- ERROR \(.name): \(.description)"' "$results"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          jq -e '.passed == true' "$results" > /dev/null
+      - name: Export the image and its SBOM
+        env:
+          IMAGE: ${{ matrix.image }}
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/export"
+          mkdir -p "$out"
+          python3 -I scripts/release/oci-layout.py pull localhost:5000 "$IMAGE" candidate "$out/layout"
+          "$RUNNER_TEMP/syft" scan "oci-dir:$out/layout" --source-name "quay.io/tkeeper/$IMAGE" \
+            --output "spdx-json=$out/sbom.spdx.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: image-${{ matrix.image }}-${{ matrix.arch }}
+          path: ${{ runner.temp }}/export
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    name: Publish (${{ matrix.image }})
+    needs: [prepare, image]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: release
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ${{ fromJSON(needs.prepare.outputs.editions) }}
+    env:
+      REPOSITORY: quay.io/tkeeper/${{ matrix.image }}
+      VERSION: ${{ needs.prepare.outputs.version }}
+      TAGS: ${{ needs.prepare.outputs.tags }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ needs.prepare.outputs.revision }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: image-${{ matrix.image }}-*
+          path: ${{ runner.temp }}/images
+      - name: Assemble the multi-arch image
+        id: assemble
+        env:
+          IMAGE: ${{ matrix.image }}
+        run: |
+          set -euo pipefail
+          images="$RUNNER_TEMP/images"
+          digest="$(python3 -I scripts/release/oci-layout.py merge "$RUNNER_TEMP/release" "$VERSION" \
+            "$images/image-$IMAGE-amd64/layout" \
+            "$images/image-$IMAGE-arm64/layout")"
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+      - name: Log in to Quay with a short-lived robot token
+        run: |
+          set -euo pipefail
+          # The audience must match the one set in the Quay robot federation.
+          oidc="$(curl -sSf -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=quay" | jq -r .value)"
+          echo "::add-mask::$oidc"
+          token="$(curl -sSf -u "$QUAY_ROBOT:$oidc" https://quay.io/oauth2/federation/robot/token | jq -r '.token // empty')"
+          if [ -z "$token" ]; then
+            echo "::error::Quay returned no robot token"
+            exit 1
+          fi
+          echo "::add-mask::$token"
+          docker login quay.io --username "$QUAY_ROBOT" --password-stdin <<<"$token"
+      - name: Refuse to overwrite a published release
+        run: |
+          set -euo pipefail
+          auth=(--authfile "$HOME/.docker/config.json")
+          if skopeo inspect "${auth[@]}" --raw "docker://$REPOSITORY:$VERSION" > /dev/null 2>&1; then
+            echo "::error::$REPOSITORY:$VERSION already exists; publish a new patch release instead"
+            exit 1
+          fi
+      - name: Push and tag
+        env:
+          DIGEST: ${{ steps.assemble.outputs.digest }}
+        run: |
+          set -euo pipefail
+          auth=(--authfile "$HOME/.docker/config.json")
+          skopeo copy --all --preserve-digests --dest-authfile "$HOME/.docker/config.json" \
+            "oci:$RUNNER_TEMP/release:$VERSION" "docker://$REPOSITORY:$VERSION"
+          pushed="sha256:$(skopeo inspect "${auth[@]}" --raw "docker://$REPOSITORY:$VERSION" | sha256sum | cut -d' ' -f1)"
+          if [ "$pushed" != "$DIGEST" ]; then
+            echo "::error::Quay holds $pushed, expected $DIGEST"
+            exit 1
+          fi
+          for tag in $TAGS; do
+            [ "$tag" = "$VERSION" ] && continue
+            skopeo copy --all --preserve-digests --src-authfile "$HOME/.docker/config.json" --dest-authfile "$HOME/.docker/config.json" \
+              "docker://$REPOSITORY@$DIGEST" "docker://$REPOSITORY:$tag"
+          done
+          {
+            echo "### $REPOSITORY"
+            echo "Digest: \`$DIGEST\`"
+            echo "Tags: $TAGS"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      - name: Sign the image and attach the SBOMs
+        env:
+          IMAGE: ${{ matrix.image }}
+          DIGEST: ${{ steps.assemble.outputs.digest }}
+        run: |
+          set -euo pipefail
+          cosign sign --yes "$REPOSITORY@$DIGEST"
+          for arch in amd64 arm64; do
+            layout="$RUNNER_TEMP/images/image-$IMAGE-$arch/layout"
+            arch_digest="$(jq -r '.manifests[0].digest' "$layout/index.json")"
+            cosign attest --yes --type spdxjson \
+              --predicate "$RUNNER_TEMP/images/image-$IMAGE-$arch/sbom.spdx.json" \
+              "$REPOSITORY@$arch_digest"
+          done
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ env.REPOSITORY }}
+          subject-digest: ${{ steps.assemble.outputs.digest }}
+          push-to-registry: true
+      - name: Log out of Quay
+        if: always()
+        run: docker logout quay.io
