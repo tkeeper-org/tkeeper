@@ -82,27 +82,21 @@ The output is `build/libs/tkeeper-4.3.0-linux-amd64.jar`. To keep every bundled 
 | `linux-arm64` | `linux-arm64` |
 | `macos-amd64` | `macos-amd64` |
 | `macos-aarch64` | `macos-aarch64` |
-| `windows-amd64` | `windows-amd64` |
+
+Windows is not supported.
 
 A targeted jar contains native libraries for the selected OS/CPU. Java classes and
 features stay the same. Keeper checks the bundled native libraries during packaging
 and verifies their integrity before loading them at startup.
 
-System loading is turned off by default. On Linux arm64 and macOS amd64, no crypto
-natives are bundled: install GMP, libsodium, and (for `ecc`) secp256k1, then explicitly
-allow their use with `-Dkeeper.native.allow-system=true`. Set `-Djava.library.path`
-to their directory if needed. RocksDB requires a compatible JNI library
-when its embedded variant is unavailable. System libraries are trusted without digest
-verification. Fallback is allowed only when the artifact has no bundled library for
-the host's OS/CPU. If a bundled library is expected but missing, changed, unreadable, or
-unloadable, startup fails even with the flag enabled. Unexpected native resources also
-stop startup.
+Every target bundles GMP, libsodium, secp256k1 and RocksDB. Keeper loads only these
+bundled libraries and never falls back to system copies on `java.library.path`. If a
+bundled library is missing, changed, unreadable, or unloadable, startup fails.
+Unexpected native resources also stop startup. On an OS/CPU without bundled libraries,
+Keeper does not start.
 
-The production Dockerfile provides the system crypto libraries and sets the JVM
-library path. A standalone jar does not install them. For the loading smoke task,
-pass `-Pkeeper.native.allow-system=true` to forward the explicit opt-in to its JVM.
-Linux targets use glibc binaries. For musl-based distributions, use `target=all` and
-verify the remaining native dependencies. A targeted jar is specific to its OS/CPU.
+Linux targets use glibc binaries (glibc 2.28 or newer); musl-based distributions are not
+supported. A targeted jar is specific to its OS/CPU.
 
 `shadowJar` checks that the targeted archive contains the required runtime classes
 and native libraries and excludes other targets. Run the loading check on the target
@@ -115,11 +109,9 @@ On the target host, load the native libraries from the built jar with:
 ```
 
 This checks the JVM OS/CPU against `target`, then loads RocksDB, GMP, libsodium, and
-secp256k1 when `ecc` is selected. It fails if a required library cannot load. For
-Linux arm64 or macOS amd64, provide these system libraries in the JVM library path.
-Set `JAVA_TOOL_OPTIONS=-Djava.library.path=/path/to/libs` for a standalone
-run. A cross build needs this smoke command run on the target OS/CPU. It cannot validate
-native loading on the build host.
+secp256k1 when `ecc` is selected. It fails if a required library cannot load. A cross
+build needs this smoke command run on the target OS/CPU. It cannot validate native
+loading on the build host.
 
 Keeper rejects `--enable-native-access=ALL-UNNAMED` at startup.
 
@@ -209,7 +201,7 @@ Build the production Docker image:
 For a Linux amd64 or arm64 image, pass `-Ptarget=linux-amd64` or
 `-Ptarget=linux-arm64`. The Docker build uses the matching `--platform` and the
 matching production jar. `target=all` preserves the existing Docker build with the
-multi-target native jar. macOS and Windows targets cannot be used with `dockerBuild` because the
+multi-target native jar. macOS targets cannot be used with `dockerBuild` because the
 Dockerfile produces Linux images.
 
 `dockerBuild` also loads the jar's native libraries inside the target image before
@@ -218,17 +210,6 @@ build steps (such as an arm64 builder or emulation).
 
 Docker builds reject a JAR with the wrong build profile or SHA-256. Use the Gradle
 Docker tasks to supply the matching artifact and checksum.
-
-Images default to refusing system fallback too. Linux arm64 images need an explicit
-opt-in for their system crypto libraries:
-
-```bash
-./gradlew dockerBuild -Pkeeper.platforms=ecc -Ptarget=linux-arm64 -Pkeeper.native.allow-system=true
-```
-
-This passes `TKEEPER_ALLOW_SYSTEM_LIBRARIES=true` to the Docker build and records
-`-Dkeeper.native.allow-system=true` in the image's default JVM options. Protect the
-image and its system libraries as trusted deployment inputs.
 
 Build a recovery image for both ECC and ML-DSA:
 

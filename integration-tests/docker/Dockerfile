@@ -8,36 +8,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 WORKDIR /tmp
 
-RUN git clone https://github.com/jedisct1/libsodium.git \
- && cd libsodium \
- && git checkout 9511c982fb1d046470a8b42aa36556cdb7da15de \
- && ./autogen.sh \
- && ./configure --enable-shared --disable-static --disable-minimal --with-pic \
- && make -j"$(nproc)" \
- && make install
-
-RUN git clone https://github.com/bitcoin-core/secp256k1.git \
- && cd secp256k1 \
- && git checkout 0cdc758a56360bf58a851fe91085a327ec97685a \
- && ./autogen.sh \
- && ./configure --enable-experimental \
-                --enable-module-extrakeys \
-                --enable-module-schnorrsig \
-                --enable-module-recovery \
-                --enable-shared \
-                --disable-static \
- && make -j"$(nproc)" \
- && make install
-
-COPY vendor/gmp/gmp-6.3.0.tar.xz vendor/gmp/SHA256SUMS ./
-
-RUN sha256sum --check --strict SHA256SUMS \
- && tar -xf gmp-6.3.0.tar.xz \
- && cd gmp-6.3.0 \
- && ./configure --enable-shared --disable-static --enable-fat \
- && make -j"$(nproc)" \
- && make install
-
 RUN git clone https://github.com/softhsm/SoftHSMv2.git \
  && cd SoftHSMv2 \
  && git checkout 13e6e86 \
@@ -54,9 +24,6 @@ FROM eclipse-temurin:25-jdk-jammy AS runtime
 ARG TKEEPER_VERSION=dev
 ARG TKEEPER_FEATURES=
 ARG TKEEPER_JAR_SHA256
-ARG TKEEPER_ALLOW_SYSTEM_LIBRARIES=auto
-ARG TARGETOS
-ARG TARGETARCH
 
 LABEL org.opencontainers.image.title="tkeeper" \
       org.opencontainers.image.version="${TKEEPER_VERSION}" \
@@ -89,12 +56,6 @@ RUN sh /tmp/verify-docker-jar.sh /opt/tkeeper/app/tkeeper.jar integration "${TKE
 COPY --chown=185:0 integration-tests/docker/entrypoint.sh /opt/tkeeper/entrypoint.sh
 COPY --chown=185:0 integration-tests/docker/init-hsm.sh /opt/tkeeper/init-hsm.sh
 COPY --chown=185:0 integration-tests/src/testFixtures/resources/docker/peer-dns.security /opt/tkeeper/peer-dns.security
-COPY --chown=185:0 tools/native-library-options.sh /tmp/native-library-options.sh
-
-RUN sh /tmp/native-library-options.sh "${TKEEPER_ALLOW_SYSTEM_LIBRARIES}" "${TARGETOS}/${TARGETARCH}" \
-      > /opt/tkeeper/native-library.options \
- && rm /tmp/native-library-options.sh
-
 RUN chmod +x /opt/tkeeper/init-hsm.sh
 RUN chmod +x /opt/tkeeper/entrypoint.sh
 

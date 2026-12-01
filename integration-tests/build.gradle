@@ -57,9 +57,7 @@ dependencies {
     testFixturesApi 'org.exploit.anvil:frost-secp256k1'
     testFixturesApi 'org.exploit.anvil:frost-p256'
 
-    testFixturesApi("org.exploit:tss4j-natives:1.0.0:linux-amd64@jar")
-    testFixturesApi("org.exploit:tss4j-natives:1.0.0:macos-aarch64@jar")
-    testFixturesApi("org.exploit:tss4j-natives:1.0.0:windows-amd64@jar")
+    rootProject.anvilNatives.each { testFixturesApi it }
 }
 
 test {

@@ -48,7 +48,7 @@ The keeper must be unsealed before it can run a protected operation.
 
 Production artifacts include only explicitly selected platforms and features. The dedicated integration artifact contains failure-injection controls and must not be deployed as a production image.
 
-The build, dependencies, and delivered artifact are trusted inputs. Operators who enable `-Dkeeper.native.allow-system=true` also trust the selected system libraries, their dependencies, and the loader search paths.
+The build, dependencies, and delivered artifact are trusted inputs.
 
 Authorities are part of the signing boundary. A key either uses `arbitrary` for raw signing or uses concrete authority policies. `arbitrary` cannot be mixed with concrete authorities on the same key.
 
@@ -123,9 +123,7 @@ Build to native execution:
 
 The build selects native resources for the artifact profile and OS/CPU target. Their SHA-256 digests are compiled into the bootstrap and checked against the final JAR. Startup extracts those resources into fresh temporary directories, then verifies their hashes before loading them. Startup cannot substitute an unchecked system library for an expected bundled library.
 
-System fallback is off by default in production. Fallback is allowed only when no expected embedded variant exists and no unlisted matching resource is present. A present expected digest makes resource, extraction, verification, and native linking errors fatal.
-
-Test-image builds enable system fallback by default only for `linux/arm64`, which lacks bundled crypto natives. Other platforms keep system fallback turned off unless explicitly overridden. These images must not be deployed in production.
+There is no system fallback. Every supported OS/CPU target bundles its crypto natives; a platform without them fails at startup. Resource, extraction, verification, and native linking errors are fatal.
 
 ## Threats
 
@@ -427,22 +425,22 @@ Residual risk:
 
 TKeeper cannot enforce a downstream path that misinterprets or bypasses its proof. Cryptographic validity does not establish business validity, freshness, or correct environment by itself.
 
-### T-18: native library substitution or silent system fallback
+### T-18: native library substitution
 
 Attack:
 
-An attacker changes or removes a packaged native resource while leaving the trusted bootstrap intact. They can also arrange system library search paths so startup fallback loads a substituted library. That library could access key material or alter cryptographic and storage operations in the Keeper process.
+An attacker changes or removes a packaged native resource while leaving the trusted bootstrap intact, or places a substituted library on the system library search path. That library could access key material or alter cryptographic and storage operations in the Keeper process.
 
 Mitigation:
 
 - Keeper loads native libraries before creating services.
 - Build-generated, compiled SHA-256 digests bind the embedded GMP, libsodium, secp256k1, and RocksDB JNI resources to the trusted build. Packaging rejects missing, changed, or additional managed resources relative to that inventory.
-- Startup verifies the extracted file before loading it. Missing, unlisted, modified, unreadable, or unloadable embedded binaries fail startup without system fallback, including when the system flag is enabled.
-- System loading requires `-Dkeeper.native.allow-system=true` and the absence of an expected embedded variant for the current platform. Embedded variants retain priority when the flag is enabled.
+- Startup verifies the extracted file before loading it. Missing, unlisted, modified, unreadable, or unloadable embedded binaries fail startup.
+- Keeper never loads these libraries from the system search path, so a library placed on `java.library.path` is ignored.
 
 Residual risk:
 
-System libraries are deliberately not digest-checked when fallback is explicitly enabled. The flag is an operator trust decision, including for images on platforms without bundled crypto natives. This control covers these four app bootstrap libraries. It is not a global restriction on JVM native loading. The JVM, OS loader, transitive native dependencies, other native-using dependencies, build infrastructure, full artifact provenance, and protection of extracted files against a compromised host remain trusted deployment inputs. An attacker who can replace the compiled verifier and expected digests or control the running process is outside this control's boundary.
+This control covers these four app bootstrap libraries. It is not a global restriction on JVM native loading. The JVM, OS loader, transitive native dependencies, other native-using dependencies, build infrastructure, full artifact provenance, and protection of extracted files against a compromised host remain trusted deployment inputs. An attacker who can replace the compiled verifier and expected digests or control the running process is outside this control's boundary.
 
 ### T-19: weak or unavailable randomness
 
@@ -515,7 +513,6 @@ Treat recovery hosts as part of the key-custody boundary because blinding protec
 - Avoid broad wildcard permissions.
 - Treat `arbitrary` keys as raw signing keys.
 - Use digest-pinned OCI authorities.
-- Keep native system fallback turned off where embedded variants exist. Where explicitly enabled, secure the system JNI/crypto libraries and their loader paths.
 - Verify release artifact provenance. Embedded digests rely on a trusted build and bootstrap.
 - Review Asset Inventory exports.
 - Distribute Shamir shares across separate operators.

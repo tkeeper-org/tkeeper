@@ -61,5 +61,4 @@ fi
 
 exec /opt/tkeeper-java/bin/java \
   @/deployments/production-java.options \
-  @/deployments/native-library.options \
   "$@" -jar /deployments/tkeeper.jar

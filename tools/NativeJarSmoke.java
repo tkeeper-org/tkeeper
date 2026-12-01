@@ -64,8 +64,7 @@ class NativeJarSmoke {
         String os = System.getProperty("os.name").toLowerCase(java.util.Locale.ROOT);
         String arch = System.getProperty("os.arch").toLowerCase(java.util.Locale.ROOT);
         String family = os.contains("linux") ? "linux" :
-                os.contains("mac") ? "macos" :
-                os.contains("win") ? "windows" : os;
+                os.contains("mac") ? "macos" : os;
         String cpu = arch.equals("x86_64") || arch.equals("amd64") ? "amd64" :
                 arch.equals("aarch64") || arch.equals("arm64") ? (family.equals("macos") ? "aarch64" : "arm64") : arch;
         return family + "-" + cpu;

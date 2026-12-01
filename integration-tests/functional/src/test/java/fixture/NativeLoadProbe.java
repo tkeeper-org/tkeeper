@@ -1,7 +1,6 @@
 package fixture;
 
 import org.exploit.bigint.BigInt;
-import org.exploit.keeper.constant.lib.NativeLibraryConstants;
 import org.exploit.keeper.service.lib.LibGMPLoader;
 import org.exploit.keeper.service.lib.NativeLibraryLoader;
 import org.rocksdb.RocksDB;
@@ -12,8 +11,7 @@ import java.util.Map;
 public final class NativeLoadProbe {
     public static void main(String[] args) throws Exception {
         if (args.length > 0 && args[0].equals("system")) {
-            new NativeLibraryLoader(Map.of(), Boolean.getBoolean(NativeLibraryConstants.ALLOW_SYSTEM_PROPERTY),
-                    ClassLoader.getPlatformClassLoader()).load(List.of(new LibGMPLoader()));
+            new NativeLibraryLoader(Map.of(), ClassLoader.getPlatformClassLoader()).load(List.of(new LibGMPLoader()));
         } else {
             Class.forName("org.exploit.keeper.bootstrap.ApplicationNativeLibraries").getMethod("load").invoke(null);
             RocksDB.loadLibrary();

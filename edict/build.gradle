@@ -83,9 +83,7 @@ dependencies {
     fuzzImplementation project(':edict:agentic-payments:mc-vi')
     fuzzImplementation project(':edict:x509')
     fuzzImplementation project(':edict:typed')
-    ['macos-aarch64', 'linux-amd64', 'windows-amd64'].each { platform ->
-        fuzzRuntimeOnly "org.exploit:tss4j-natives:1.0.0:$platform@jar"
-    }
+    rootProject.anvilNatives.each { fuzzRuntimeOnly it }
 }
 
 java {

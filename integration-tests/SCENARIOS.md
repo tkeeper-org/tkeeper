@@ -181,13 +181,11 @@ See [Security Assurance](../docs/security-model/security-assurance.md) for the s
 
 Both test jars retain every bundled native variant regardless of `target`.
 
-Both test-image builds use Docker's selected platform. They enable
-`keeper.native.allow-system` automatically only for `linux/arm64`, which lacks
-bundled crypto natives and uses the libraries built into the image. Other platforms
-keep system fallback turned off by default. Bundled variants still take priority and
-fail closed on verification or loading errors. Pass
-`-Pkeeper.native.allow-system=true|false` to override the test-image default.
-Production image builds keep system fallback turned off by default on every platform.
+Both test-image builds use Docker's selected platform. Every supported platform,
+including `linux/arm64`, loads the GMP, libsodium and libsecp256k1 builds bundled in
+the jar. Keeper never loads system copies; a missing, changed or unloadable bundled
+library stops startup. `NativeLibraryStartupTests` checks that a library placed on
+`java.library.path` is ignored.
 
 Do not pass `keeper.features` or `keeper.platforms` to `buildTestContainers`. The development integration image
 uses a dedicated classpath containing every default production feature, the explicit `auth-dev`,

@@ -21,8 +21,9 @@ def mainClassName = 'org.exploit.keeper.TKeeperKt'
 group = 'org.exploit'
 version = '4.3.0'
 
-ext.anvilBom = 'org.exploit.anvil:bom:0.4.0'
-ext.signetBom = 'org.exploit.signet:bom:0.1.5'
+ext.anvilBom = 'org.exploit.anvil:bom:0.4.1'
+ext.signetBom = 'org.exploit.signet:bom:0.1.6'
+ext.anvilNatives = ['gmp', 'secp256k1', 'sodium'].collect { "org.exploit.anvil:natives-$it:1.0.0".toString() }
 
 repositories {
     mavenCentral()
@@ -88,18 +89,15 @@ def alignedRuntimeVersions = [
 ]
 
 // -Ptarget chooses the OS/CPU binaries in the production fat jar; it does not select crypto modules.
-// System fallback requires an explicit runtime opt-in when no native is bundled.
 def nativeTargets = [
         'linux-amd64'  : [rocksdb: 'librocksdbjni-linux64.so',           bundled: 'natives/linux-amd64/',
                           jline: 'Linux/x86_64/', zstd: 'linux/amd64/',  nativeArch: 'x86_64',  nativeExtensions: ['.so']],
-        'linux-arm64'  : [rocksdb: 'librocksdbjni-linux-aarch64.so',     bundled: null,
+        'linux-arm64'  : [rocksdb: 'librocksdbjni-linux-aarch64.so',     bundled: 'natives/linux-aarch64/',
                           jline: 'Linux/arm64/',  zstd: 'linux/aarch64/', nativeArch: 'aarch_64', nativeExtensions: ['.so']],
-        'macos-amd64'  : [rocksdb: 'librocksdbjni-osx-x86_64.jnilib',    bundled: null,
+        'macos-amd64'  : [rocksdb: 'librocksdbjni-osx-x86_64.jnilib',    bundled: 'natives/macos-amd64/',
                           jline: 'Mac/x86_64/',   zstd: 'darwin/x86_64/', nativeArch: 'x86_64',  nativeExtensions: ['.jnilib', '.dylib']],
         'macos-aarch64': [rocksdb: 'librocksdbjni-osx-arm64.jnilib',     bundled: 'natives/macos-aarch64/',
-                          jline: 'Mac/arm64/',    zstd: 'darwin/aarch64/', nativeArch: 'aarch_64', nativeExtensions: ['.jnilib', '.dylib']],
-        'windows-amd64': [rocksdb: 'librocksdbjni-win64.dll',           bundled: 'natives/windows-amd64/',
-                          jline: 'Windows/x86_64/', zstd: 'win/amd64/', nativeArch: 'x86_64', nativeExtensions: ['.dll']]
+                          jline: 'Mac/arm64/',    zstd: 'darwin/aarch64/', nativeArch: 'aarch_64', nativeExtensions: ['.jnilib', '.dylib']]
 ]
 def nativeTarget = findProperty('target') == null
         ? 'all'
@@ -113,7 +111,10 @@ def excludesOtherTargetNative = { String path ->
         return path != selectedNatives.rocksdb
     }
     if (path.startsWith('natives/')) {
-        return selectedNatives.bundled == null || !path.startsWith(selectedNatives.bundled)
+        return !path.startsWith(selectedNatives.bundled)
+    }
+    if (path ==~ /META-INF\/natives\/[^\/]+\/BUILDINFO-[^\/]+\.properties/) {
+        return !path.endsWith("-${selectedNatives.bundled.tokenize('/').last()}.properties")
     }
     if (path.startsWith('org/jline/nativ/') && !path.endsWith('.class')) {
         return !path.startsWith("org/jline/nativ/${selectedNatives.jline}")
@@ -409,9 +410,7 @@ dependencies {
     implementation 'org.bouncycastle:bcprov-jdk18on:1.85.2'
     implementation 'org.bouncycastle:bcpg-jdk18on:1.85'
 
-    implementation("org.exploit:tss4j-natives:1.0.0:linux-amd64@jar")
-    implementation("org.exploit:tss4j-natives:1.0.0:macos-aarch64@jar")
-    implementation("org.exploit:tss4j-natives:1.0.0:windows-amd64@jar")
+    anvilNatives.each { implementation it }
 
     implementation 'io.sentry:sentry:8.35.0'
 
@@ -546,12 +545,9 @@ tasks.named('shadowJar') {
                             'org/rocksdb/RocksDB.class',
                             'org/exploit/bigint/LibGMP.class',
                             'org/exploit/sodium/LibSodium.class']
-            if (selectedNatives.bundled != null) {
-                def extension = nativeTarget.startsWith('linux-') ? '.so' :
-                        nativeTarget.startsWith('macos-') ? '.dylib' : '.dll'
-                required += ['libgmp', 'libsecp256k1', 'libsodium'].collect {
-                    "${selectedNatives.bundled}${it}${extension}".toString()
-                }
+            def extension = nativeTarget.startsWith('linux-') ? '.so' : '.dylib'
+            required += ['libgmp', 'libsecp256k1', 'libsodium'].collect {
+                "${selectedNatives.bundled}${it}${extension}".toString()
             }
             if (enabledPlatformModules.containsKey('platform-ecc')) {
                 required += 'org/exploit/ecc/secp256k1/LibSecp256k1.class'
@@ -578,8 +574,7 @@ tasks.register('smokeTargetJar', Exec) {
         languageVersion = org.gradle.jvm.toolchain.JavaLanguageVersion.of(25)
     }
     executable = java25.get().executablePath.asFile.absolutePath
-    args "-Dkeeper.native.allow-system=${providers.gradleProperty('keeper.native.allow-system').orElse('false').get()}",
-            '-cp', tasks.named('shadowJar').get().archiveFile.get().asFile.absolutePath,
+    args '-cp', tasks.named('shadowJar').get().archiveFile.get().asFile.absolutePath,
             'tools/NativeJarSmoke.java',
             nativeTarget
 }
@@ -944,7 +939,6 @@ tasks.register('dockerBuild', Exec) {
     }
     args '-f', 'Dockerfile',
             '--build-arg', "TKEEPER_TARGET=$nativeTarget",
-            '--build-arg', "TKEEPER_ALLOW_SYSTEM_LIBRARIES=${providers.gradleProperty('keeper.native.allow-system').orElse('false').get()}",
             '-t', "exploit/tkeeper:${project.version}",
             '-t', 'exploit/tkeeper:latest'
 
@@ -961,7 +955,6 @@ tasks.register('dockerBuildIntegration', Exec) {
     executable = 'docker'
     args 'build',
             '-f', 'integration-tests/docker/Dockerfile',
-            '--build-arg', "TKEEPER_ALLOW_SYSTEM_LIBRARIES=${providers.gradleProperty('keeper.native.allow-system').orElse('auto').get()}",
             '-t', 'exploit/tkeeper:dev'
 }
 
@@ -974,7 +967,6 @@ tasks.register('dockerBuildProductionTest', Exec) {
             '--build-arg', "TKEEPER_VERSION=${project.version}",
             '--build-arg', 'TKEEPER_JAR=build/docker/production-test/tkeeper.jar',
             '--build-arg', 'TKEEPER_PROFILE=production-test',
-            '--build-arg', "TKEEPER_ALLOW_SYSTEM_LIBRARIES=${providers.gradleProperty('keeper.native.allow-system').orElse('auto').get()}",
             '-t', 'exploit/tkeeper:production-it'
 }
 
