@@ -356,6 +356,35 @@ mTLS restricts internal API access and protects forwarded actor credentials from
 
 Outside dev mode, protected peer protocol routes reject plaintext even if request signatures are otherwise valid. Health and integrity-public-key discovery remain available for deployment health checks and enrollment.
 
+## Outbound trust
+
+Keeper makes outbound HTTPS calls to fetch the JWKS, to pull OCI authorities and to reach a
+policy decision point. These calls trust the system CAs. To also trust a private CA, list
+PEM bundles under `keeper.trust`:
+
+```hocon
+keeper.trust {
+  ca-files = ["/etc/tkeeper/ca/corporate.pem", "/etc/tkeeper/ca/partner.pem"]
+  refresh-every = 1m
+}
+```
+
+| Field | Default | Rule |
+| --- | --- | --- |
+| `ca-files` | `[]` | PEM files with one or more `CERTIFICATE` blocks |
+| `refresh-every` | `1m` | how often the files are checked for changes; must be positive |
+
+The listed certificates are added to the system CAs. They never replace them. The same trust
+applies to the JWKS fetch, the ORAS client and the PDP client. Peer TLS does not use it.
+
+Keeper rereads the files at `refresh-every` and applies a change without a restart, so a CA
+can be rotated while the keeper stays unsealed. Add the new CA next to the old one, wait for
+the change to be applied, then remove the old CA. A missing, empty or malformed file fails
+startup. During a reload it is logged and the last valid trust stays in use.
+
+Without `ca-files`, these clients use the JVM default trust, which `KEEPER_JAVA_TRUST_STORE`
+can still replace.
+
 ## Peer initiation
 
 By default, any configured peer can coordinate an operation that involves this keeper. Set
@@ -442,7 +471,8 @@ for the resolution rules.
 
 Remote `jwks-location` and OIDC discovery URLs must use HTTPS. A local JWK set file or
 `file:` URI is also supported. OIDC callbacks must use HTTPS, except for loopback callbacks
-used during local development.
+used during local development. A JWKS served under a private CA needs that CA in
+[`keeper.trust.ca-files`](#outbound-trust).
 
 ## Sessions
 
@@ -666,3 +696,6 @@ oras {
   allowed-registries = ["registry.example.com"]
 }
 ```
+
+Registry with a certificate from a private CA: add the CA to
+[`keeper.trust.ca-files`](#outbound-trust).
