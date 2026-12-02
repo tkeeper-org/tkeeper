@@ -38,14 +38,14 @@ Hub calls send the existing SSO JWT as `Authorization: Bearer <token>`. `JwtToke
 | `session()` | public OIDC configuration and verified session |
 | `keys()` | capabilities, authority resolution, create, import, refresh, rotate, destroy, quorum promotion and public keys |
 | `identities()` | native identity catalog and authority schemas |
-| `signatures()` | sign, compose, verify and policy emulation |
-| `operations()` | journal, history, execution, cancellation and SSE |
+| `signatures()` | sign, compose, verify, policy emulation and intent preview |
+| `operations()` | journal, statistics, history, execution, cancellation and SSE |
 | `approvals()` | preparation, status, WebAuthn receipts and signature receipts |
 | `approvers()` | registry, conditional metadata, capabilities, self credentials and invitations |
-| `policies()` | capabilities, drafts, validation, releases, registry, imports, templates and help |
+| `policies()` | capabilities, drafts, validation, simulation, releases, registry, imports, templates and help |
 | `compliance()` | inventory and audit verification |
 | `expirations()` | inventory, apply, process and expired entries |
-| `system()` | Hub capabilities, peer discovery and native peer maintenance |
+| `system()` | Hub capabilities, peer discovery, native peer maintenance and integrity verification |
 
 Methods use the OpenAPI operation IDs. Optional query parameters can be passed as `null`; overloads omit them. Peer selectors are configured peer IDs, passed as `peerId`, rather than origins. Cursors are opaque and preserved unchanged. `ApproverFilter.metadata()` accepts bare keys such as `team`; the SDK sends `metadata.team`.
 
@@ -71,13 +71,21 @@ if (submitted.status() == 202) {
 
 `Idempotency-Key` is mandatory for refresh, rotate, destroy, sign and compose. Choose it at the business-operation boundary and retain it with the exact request. The SDK does not retry mutations or reconnect SSE automatically. An unknown transport outcome requires reconciliation before another submission.
 
+Responses for a decoded Keeper operation include `X-OP-ID` and `X-OP-HASH64` (`HubHeaders.OPERATION_ID`, `HubHeaders.OPERATION_HASH64`) in `headers()`. The execute route returns them even when Keeper rejects the operation, and `HubException` keeps them with the other response headers.
+
+`previewIntent(request)` decodes the artifact of a `SubmitSignatureRequest` without submitting it or evaluating a policy. `TransactionPreviewResponse.transaction()` is null for command types without preview support; otherwise it holds the format, the echoed artifact, the pinned authority, the network, format-specific `details` with numbers as strings and optional explorer links.
+
 `compose(request, idempotencyKey)` returns a JSON result. Its overload with `Class<T>` decodes the result into existing native models such as `SignedEvmTransaction`, `SignedSolanaTransaction`, `PaymentCredential` or `ThresholdSignature`.
 
 Hub-specific requests live under `model.hub`. Lifecycle requests fix their respective mode. Refresh, rotate, destroy and signing accept `InitialApprovals` with empty proofs; omit it to let Hub assign the approval context. Omitted refresh/rotate policy stays omitted: Hub does not inherit the previous policy. Hub execution mandates are managed by the server.
 
 Lifecycle authorities use `KeySetAuthorities`, containing builtin IDs or digest-pinned OCI references. For example, `KeySetAuthorities.arbitrary()` selects the builtin authority.
 
-Policy source and draft requests default to `AuthorityFormat.EDICT`. Policy responses expose `engineVersion`, typed `inputTypes` and diagnostics with severity, code and source position. `PolicyType` preserves nested types, exact default literals and integer bounds as strings.
+Policy source and draft requests use `AuthorityFormat.EDICT`, the only format Hub accepts. Policy responses expose `engineVersion`, typed `inputTypes` and diagnostics with severity, code and source position. `PolicyType` preserves nested types, exact default literals and integer bounds as strings. `listPolicies` filters by `PolicyCatalogState`, and each summary reports `DRAFT` or `PUBLISHED`.
+
+`describePolicyScenario(source)` returns the scenario fields and declared contract or program methods for an unsaved source. `simulatePolicy` evaluates `PolicySimulationRequest` inputs and ordered `PolicySimulationCall` entries against that source without saving it or contacting Keeper. External policy decisions are assumed to allow, and `externalPdpAssumed()` reports when a rule relied on one.
+
+`listOperations` filters by exact `kind`, such as `key.create` or `intent:bitcoin.transaction`. The `evm` value selects every supported EVM intent. Operations expose `kind` and `codeCall`; `OperationView` also reports `automaticExecution`, the requested `signingPolicies` and the `policyBaseline` of the active generation. `operationStats()` returns the number of visible operations and how many of them are blocked or require review.
 
 `executeOperation(operationId)` executes the collected receipts. Its overload accepts `OperationExecuteRequest` for the contract's legacy owner-supplied proofs. Inspect the returned operation state: an HTTP 200 execution response can contain `FAILED` or `OUTCOME_UNKNOWN`.
 
@@ -90,6 +98,8 @@ Registration and metadata responses retain `ETag`. Pass it unchanged to `replace
 Approver metadata uses `Map<String, String>`, including the optional `displayName` field. Display names follow the length and format constraints in the Hub contract.
 
 Hub invitation requests use `invitationToken`. Native Keeper registration's separate invitation format is not substituted. WebAuthn creation/assertion JSON has typed models under `model.hub.webauthn`; binary browser fields remain base64url strings.
+
+`initializeKeeper` accepts `KeeperInitData` with null `peerId`, `threshold` or `total` for values Hub already configured for the peer. The SDK omits null values. Peer views report the observed `initialization` and `sealShares`, the cluster manifest's `expected` values, the certificate pin state in `identity` and the manifest `deviations`.
 
 Hub dates remain RFC 3339 strings. WebAuthn JSON `expiresAt` values remain Unix milliseconds, while native `X-EXPIRES-AT` headers remain Unix seconds. Reads and explicit retries do not renew deadlines.
 
@@ -112,4 +122,4 @@ Events are delivered as they arrive. EOF ends one connection; explicitly reconne
 
 HTTP failures throw `HubException`, preserving status, headers, raw body and parsed JSON when available. `getProblem()`, `getKeeperError()` and `getValidation()` expose the contract's structured error variants. Empty and non-JSON gateway errors still retain their HTTP diagnostics. `requiresSignIn()` checks `X-Hub-Session: required`; a forwarded native 401 alone does not request a new Hub session. `HubProblem.outcome()` preserves `NOT_SENT`, `UNKNOWN` or null.
 
-Run the SDK unit suite with `./gradlew :sdk:test`. Its bundled [contract snapshot](src/test/resources/hub/openapi.json) covers all 83 operations, every documented success status, models, required nulls, request encoding, headers, error envelopes, mutation retry behavior and streaming/resume behavior. Tests use local HTTP stubs.
+Run the SDK unit suite with `./gradlew :sdk:test`. Its bundled [contract snapshot](src/test/resources/hub/openapi.json) covers all 88 operations, every documented success status, models, required nulls, request encoding, headers, error envelopes, mutation retry behavior and streaming/resume behavior. Tests use local HTTP stubs.

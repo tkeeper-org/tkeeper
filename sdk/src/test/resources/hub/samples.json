@@ -162,13 +162,19 @@
   "KeeperInitData": {
     "peerId": 1,
     "threshold": 1,
-    "total": 1
+    "total": 1,
+    "pgp": [
+      "-----BEGIN PGP PUBLIC KEY BLOCK-----"
+    ]
   },
   "ShamirInitData": {
     "threshold": 1,
     "total": 1,
     "shares64": [
       "AQ=="
+    ],
+    "pgpFingerprints": [
+      "0123456789ABCDEF0123456789ABCDEF01234567"
     ]
   },
   "Unseal": {
@@ -1566,7 +1572,29 @@
       "subject": "subject-value"
     },
     "keeperOrigin": "keeperOrigin-value",
-    "approvalWorkflow": true
+    "approvalWorkflow": true,
+    "automaticExecution": true,
+    "kind": "intent:evm.transaction",
+    "codeCall": true,
+    "signingPolicies": [
+      {
+        "reference": "oci://registry.example/policies/payments@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "id": "test:payments",
+        "version": "1",
+        "type": "evm.transaction"
+      }
+    ],
+    "policyBaseline": {
+      "generation": 1,
+      "policies": [
+        {
+          "reference": "oci://registry.example/policies/payments@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "id": "test:payments",
+          "version": "1",
+          "type": "evm.transaction"
+        }
+      ]
+    }
   },
   "OperationSummary": {
     "operationId": "operation-1",
@@ -1587,7 +1615,9 @@
     "keyId": "key-1",
     "mode": "mode-value",
     "needsMyApproval": true,
-    "receivedByMe": true
+    "receivedByMe": true,
+    "kind": "intent:evm.transaction",
+    "codeCall": true
   },
   "OperationPage": {
     "items": [
@@ -1610,7 +1640,9 @@
         "keyId": "key-1",
         "mode": "mode-value",
         "needsMyApproval": true,
-        "receivedByMe": true
+        "receivedByMe": true,
+        "kind": "intent:evm.transaction",
+        "codeCall": true
       }
     ],
     "nextCursor": "nextCursor-value",
@@ -2318,7 +2350,33 @@
       "enabled": true,
       "availableDestinations": 1,
       "totalDestinations": 1
-    }
+    },
+    "initialization": {
+      "peerId": 1,
+      "threshold": 1,
+      "total": 1
+    },
+    "sealShares": {
+      "total": 3,
+      "threshold": 2
+    },
+    "expected": {
+      "keeperId": 1,
+      "threshold": 1,
+      "totalPeers": 1,
+      "shamir": {
+        "total": 3,
+        "threshold": 2
+      }
+    },
+    "identity": {
+      "state": "PINNED",
+      "expectedSpkiSha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "observedSpkiSha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    },
+    "deviations": [
+      "threshold"
+    ]
   },
   "KeeperPeerList": {
     "items": [
@@ -2366,7 +2424,33 @@
           "enabled": true,
           "availableDestinations": 1,
           "totalDestinations": 1
-        }
+        },
+        "initialization": {
+          "peerId": 1,
+          "threshold": 1,
+          "total": 1
+        },
+        "sealShares": {
+          "total": 3,
+          "threshold": 2
+        },
+        "expected": {
+          "keeperId": 1,
+          "threshold": 1,
+          "totalPeers": 1,
+          "shamir": {
+            "total": 3,
+            "threshold": 2
+          }
+        },
+        "identity": {
+          "state": "PINNED",
+          "expectedSpkiSha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "observedSpkiSha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        },
+        "deviations": [
+          "threshold"
+        ]
       }
     ],
     "serverTime": "2026-10-18T12:00:00Z",
@@ -2439,14 +2523,14 @@
       }
     }
   },
-  "AuthorityFormat": "YAML",
+  "AuthorityFormat": "EDICT",
   "PolicySourceRequest": {
     "source": "id: example",
-    "format": "YAML"
+    "format": "EDICT"
   },
   "PolicyDraftRequest": {
     "source": "id: example",
-    "format": "YAML",
+    "format": "EDICT",
     "revision": 0
   },
   "PolicyPublishRequest": {
@@ -2461,14 +2545,15 @@
     "type": "sign",
     "version": "version-value",
     "revision": 1729000123456,
-    "updatedAt": "2026-10-18T12:00:00Z"
+    "updatedAt": "2026-10-18T12:00:00Z",
+    "state": "PUBLISHED"
   },
   "PolicyDraft": {
     "id": "AQ",
     "type": "sign",
     "version": "version-value",
     "source": "id: example",
-    "format": "YAML",
+    "format": "EDICT",
     "revision": 1729000123456,
     "updatedAt": "2026-10-18T12:00:00Z",
     "updatedByIssuer": "updatedByIssuer-value",
@@ -2480,7 +2565,7 @@
     "id": "AQ",
     "type": "sign",
     "version": "version-value",
-    "format": "YAML",
+    "format": "EDICT",
     "sourceDigest": "sourceDigest-value",
     "registryUrl": "registryUrl-value",
     "repository": "repository-value",
@@ -2578,14 +2663,14 @@
   },
   "PolicySource": {
     "source": "id: example",
-    "format": "YAML"
+    "format": "EDICT"
   },
   "RegistryPolicy": {
     "digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
     "oci": "oci://registry.example/authority@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
     "source": {
       "source": "id: example",
-      "format": "YAML"
+      "format": "EDICT"
     }
   },
   "PolicySummaryPage": {
@@ -2595,7 +2680,8 @@
         "type": "sign",
         "version": "version-value",
         "revision": 1729000123456,
-        "updatedAt": "2026-10-18T12:00:00Z"
+        "updatedAt": "2026-10-18T12:00:00Z",
+        "state": "PUBLISHED"
       }
     ],
     "nextCursor": "nextCursor-value"
@@ -2607,7 +2693,7 @@
         "id": "AQ",
         "type": "sign",
         "version": "version-value",
-        "format": "YAML",
+        "format": "EDICT",
         "sourceDigest": "sourceDigest-value",
         "registryUrl": "registryUrl-value",
         "repository": "repository-value",
@@ -2646,5 +2732,219 @@
     "minimum": "0",
     "maximum": "115792089237316195423570985008687907853269984665640564039457584007913129639935",
     "literal": "\"exact literal\""
+  },
+  "KeeperIdentityView": {
+    "state": "PINNED",
+    "expectedSpkiSha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "observedSpkiSha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+  },
+  "KeeperInitialization": {
+    "peerId": 1,
+    "threshold": 1,
+    "total": 1
+  },
+  "ShamirSeal": {
+    "total": 3,
+    "threshold": 2
+  },
+  "KeeperPeerExpectation": {
+    "keeperId": 1,
+    "threshold": 1,
+    "totalPeers": 1,
+    "shamir": {
+      "total": 3,
+      "threshold": 2
+    }
+  },
+  "OperationPolicy": {
+    "reference": "oci://registry.example/policies/payments@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "id": "test:payments",
+    "version": "1",
+    "type": "evm.transaction"
+  },
+  "OperationPolicyBaseline": {
+    "generation": 1,
+    "policies": [
+      {
+        "reference": "oci://registry.example/policies/payments@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "id": "test:payments",
+        "version": "1",
+        "type": "evm.transaction"
+      }
+    ]
+  },
+  "OperationStats": {
+    "total": 12,
+    "blocked": 1,
+    "requiresReview": 2
+  },
+  "EvmContractCall": {
+    "contract": "0x1111111111111111111111111111111111111111",
+    "name": "token",
+    "method": "transfer",
+    "arguments": {
+      "to": "0x2222222222222222222222222222222222222222",
+      "amount": "1"
+    }
+  },
+  "ExplorerLinks": {
+    "name": "Etherscan",
+    "urls": {
+      "transaction": "https://etherscan.io/tx/0x3333333333333333333333333333333333333333333333333333333333333333"
+    }
+  },
+  "TransactionPreview": {
+    "format": "evm.transaction",
+    "artifact": {
+      "rawTx": "0x01"
+    },
+    "authorityRef": "test:payments",
+    "network": "1",
+    "details": {
+      "value": "1",
+      "contractCall": {
+        "contract": "0x1111111111111111111111111111111111111111",
+        "name": "token",
+        "method": "transfer",
+        "arguments": {
+          "to": "0x2222222222222222222222222222222222222222",
+          "amount": "1"
+        }
+      }
+    },
+    "explorer": {
+      "name": "Etherscan",
+      "urls": {
+        "transaction": "https://etherscan.io/tx/0x3333333333333333333333333333333333333333333333333333333333333333"
+      }
+    }
+  },
+  "TransactionPreviewResponse": {
+    "transaction": {
+      "format": "evm.transaction",
+      "artifact": {
+        "rawTx": "0x01"
+      },
+      "authorityRef": "test:payments",
+      "network": "1",
+      "details": {
+        "value": "1",
+        "contractCall": {
+          "contract": "0x1111111111111111111111111111111111111111",
+          "name": "token",
+          "method": "transfer",
+          "arguments": {
+            "to": "0x2222222222222222222222222222222222222222",
+            "amount": "1"
+          }
+        }
+      },
+      "explorer": {
+        "name": "Etherscan",
+        "urls": {
+          "transaction": "https://etherscan.io/tx/0x3333333333333333333333333333333333333333333333333333333333333333"
+        }
+      }
+    }
+  },
+  "VerifyIntegritySignature": {
+    "data64": "AQ==",
+    "signature64": "Ag=="
+  },
+  "PolicySimulationRequest": {
+    "source": "authority \"test:payments\" {}",
+    "format": "EDICT",
+    "inputs": {
+      "value": 100,
+      "to": "0x2222222222222222222222222222222222222222",
+      "memo": null,
+      "flags": [
+        true
+      ],
+      "nested": {
+        "a": "b"
+      }
+    },
+    "calls": [
+      {
+        "method": 0,
+        "arguments": {
+          "amount": "1"
+        }
+      }
+    ]
+  },
+  "PolicySimulationResult": {
+    "decision": "REQUIRES_APPROVAL",
+    "matches": [
+      {
+        "policyId": "payments",
+        "source": "test:payments",
+        "effect": "REQUIRES_APPROVAL"
+      }
+    ],
+    "approvals": [
+      {
+        "source": "test:payments",
+        "threshold": 2,
+        "total": 3
+      }
+    ],
+    "externalPdpAssumed": true
+  },
+  "PolicySimulationSchema": {
+    "intent": "evm.transaction",
+    "fields": {
+      "value": {
+        "kind": "Record",
+        "fields": {
+          "amount": {
+            "kind": "Integer",
+            "minimum": "0",
+            "maximum": "115792089237316195423570985008687907853269984665640564039457584007913129639935",
+            "defaultSource": "0"
+          }
+        },
+        "element": {
+          "kind": "Text"
+        },
+        "defaultSource": "{ amount: 0 }",
+        "minimum": "0",
+        "maximum": "115792089237316195423570985008687907853269984665640564039457584007913129639935",
+        "literal": "\"exact literal\""
+      }
+    },
+    "methods": [
+      {
+        "id": 0,
+        "name": "transfer",
+        "signature": "transfer(address,uint256)",
+        "namespace": "token",
+        "address": "0x1111111111111111111111111111111111111111",
+        "fields": {
+          "amount": {
+            "kind": "Record",
+            "fields": {
+              "amount": {
+                "kind": "Integer",
+                "minimum": "0",
+                "maximum": "115792089237316195423570985008687907853269984665640564039457584007913129639935",
+                "defaultSource": "0"
+              }
+            },
+            "element": {
+              "kind": "Text"
+            },
+            "defaultSource": "{ amount: 0 }",
+            "minimum": "0",
+            "maximum": "115792089237316195423570985008687907853269984665640564039457584007913129639935",
+            "literal": "\"exact literal\""
+          }
+        }
+      }
+    ],
+    "multipleCalls": false,
+    "externalPdp": true,
+    "chainId": "1"
   }
 }

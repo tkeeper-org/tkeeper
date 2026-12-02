@@ -3,7 +3,7 @@
   "info": {
     "title": "TKeeper Hub API",
     "version": "1.0.0",
-    "description": "Public REST contract for TKeeper Hub. Use the Hub origin as the SDK base URL.\nSend the existing SSO access JWT as Authorization: Bearer <token>. /auth/config is public.\nNative commands preserve Keeper status and selected response headers. Saved commands can\nreturn 202 with an OperationView; execution may fail after HTTP 200, so inspect operation state.\nIdempotency-Key is mandatory for refresh, rotate, destroy, sign and compose. Do not automatically\nretry mutations after an unknown transport outcome. Hub never exposes its execution mandate.\nHub dates are RFC 3339 UTC strings. Native JSON ceremony expiresAt uses Unix milliseconds;\nX-EXPIRES-AT uses Unix seconds. Approval deadlines are never extended by reads or retries.\nHTTP bodies are limited to 12 MiB; native Keeper command JSON is limited to 10 MiB.\nDynamic authority configuration and JSON Schema values remain open objects intentionally.\nMCP is a separate protocol at /mcp; its tool catalogue is discovered through tools/list."
+    "description": "Public REST contract for TKeeper Hub. Use the Hub origin as the SDK base URL.\nSend the existing SSO access JWT as Authorization: Bearer <token>. /auth/config is public.\nNative commands preserve Keeper status and selected response headers. Saved commands can\nreturn 202 with an OperationView; execution may fail after HTTP 200, so inspect operation state.\nX-OP-ID and X-OP-HASH64 identify a decoded Keeper operation. The execute route returns these\nheaders even if Keeper rejects the operation. The saved result also includes them in responseHeaders.\nIdempotency-Key is mandatory for refresh, rotate, destroy, sign and compose. Do not automatically\nretry mutations after an unknown transport outcome.\nHub dates are RFC 3339 UTC strings. Native JSON ceremony expiresAt uses Unix milliseconds;\nX-EXPIRES-AT uses Unix seconds. Approval deadlines are never extended by reads or retries.\nHTTP bodies are limited to 12 MiB; native Keeper command JSON is limited to 10 MiB.\nUse describeAuthority to obtain the schema for an installed authority command.\nMCP is a separate protocol at /mcp; its tool catalogue is discovered through tools/list."
   },
   "servers": [
     {
@@ -63,9 +63,8 @@
     }
   ],
   "x-keeper-contract": {
-    "version": "2.6.0",
-    "sha256": "539a9b4be895ca15f62f107732c812736c019e1002a4b798f719dab7dcbb1458",
-    "description": "Native schema snapshot reviewed against the local Keeper implementation. Included schemas are self-contained; building Hub does not require a Keeper checkout."
+    "version": "4.3.0",
+    "sha256": "18f290e9f9fabac727926396732ec461a51e5a6161879e90d465280780aa8ac0"
   },
   "paths": {
     "/auth/config": {
@@ -333,6 +332,12 @@
               "X-EXPIRES-AT": {
                 "$ref": "#/components/headers/ExpiresAt"
               },
+              "X-OP-ID": {
+                "$ref": "#/components/headers/KeeperOperationId"
+              },
+              "X-OP-HASH64": {
+                "$ref": "#/components/headers/KeeperOperationHash"
+              },
               "Cache-Control": {
                 "$ref": "#/components/headers/CacheControl"
               }
@@ -380,6 +385,12 @@
             "headers": {
               "X-EXPIRES-AT": {
                 "$ref": "#/components/headers/ExpiresAt"
+              },
+              "X-OP-ID": {
+                "$ref": "#/components/headers/KeeperOperationId"
+              },
+              "X-OP-HASH64": {
+                "$ref": "#/components/headers/KeeperOperationHash"
               },
               "Cache-Control": {
                 "$ref": "#/components/headers/CacheControl"
@@ -444,6 +455,12 @@
               "X-EXPIRES-AT": {
                 "$ref": "#/components/headers/ExpiresAt"
               },
+              "X-OP-ID": {
+                "$ref": "#/components/headers/KeeperOperationId"
+              },
+              "X-OP-HASH64": {
+                "$ref": "#/components/headers/KeeperOperationHash"
+              },
               "Cache-Control": {
                 "$ref": "#/components/headers/CacheControl"
               }
@@ -507,6 +524,12 @@
               "X-EXPIRES-AT": {
                 "$ref": "#/components/headers/ExpiresAt"
               },
+              "X-OP-ID": {
+                "$ref": "#/components/headers/KeeperOperationId"
+              },
+              "X-OP-HASH64": {
+                "$ref": "#/components/headers/KeeperOperationHash"
+              },
               "Cache-Control": {
                 "$ref": "#/components/headers/CacheControl"
               }
@@ -517,6 +540,12 @@
             "headers": {
               "X-EXPIRES-AT": {
                 "$ref": "#/components/headers/ExpiresAt"
+              },
+              "X-OP-ID": {
+                "$ref": "#/components/headers/KeeperOperationId"
+              },
+              "X-OP-HASH64": {
+                "$ref": "#/components/headers/KeeperOperationHash"
               },
               "Warning": {
                 "schema": {
@@ -709,6 +738,65 @@
         }
       }
     },
+    "/v1/intents/preview": {
+      "post": {
+        "tags": [
+          "Signatures"
+        ],
+        "operationId": "previewIntent",
+        "summary": "Decode a transaction, certificate or payment intent before signing or approval",
+        "description": "For supported commands, loads the active key authority from Keeper inventory\nand the configured digest-pinned OCI registry. Requires inventory read permission\nfor that lookup. Decoding does not submit a signing operation or evaluate a policy.\nSupports EVM (legacy, EIP-2930, EIP-1559), Bitcoin, Stellar, TRON, Solana,\nXRP, DER TBSCertificate, AP2 and Mastercard Verifiable Intent artifacts.\nUses the same bounded Edict readers as Keeper, including declared TRON,\nSolana and Soroban calls. Bitcoin network and Stellar passphrase come from\nthe pinned authority. The Stellar artifact must match the pinned passphrase.\nBlockchain previews accept unsigned transactions only. Payment previews\nresolve the submitted disclosures using the pinned authority's payment mode.\nKeeper checks checkout signatures when the authority requires it, during\nsigning. All decoded numbers are strings.\nTransactionPreview echoes the full artifact for client binding.\nReturns transaction=null for command types without preview support.\n",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Decoded artifact bound to its exact input and pinned authority",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransactionPreviewResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid preview request or unsupported artifact encoding",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "description": "Keeper denied inventory access for a supported command",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/v1/signatures": {
       "post": {
         "operationId": "sign",
@@ -738,6 +826,12 @@
             "headers": {
               "X-EXPIRES-AT": {
                 "$ref": "#/components/headers/ExpiresAt"
+              },
+              "X-OP-ID": {
+                "$ref": "#/components/headers/KeeperOperationId"
+              },
+              "X-OP-HASH64": {
+                "$ref": "#/components/headers/KeeperOperationHash"
               },
               "Cache-Control": {
                 "$ref": "#/components/headers/CacheControl"
@@ -786,7 +880,7 @@
           "Signatures"
         ],
         "summary": "Sign and compose an authority result",
-        "description": "Command type determines the artifact shape. Discover the exact installed authority command schema with describeAuthority. New saved operations accept no pre-collected proofs.",
+        "description": "Hub selects an available Keeper for the mandate. An explicit approvals.keeperId selects that Keeper. Command type determines the artifact shape. Discover the exact installed authority command schema with describeAuthority. New saved operations accept no pre-collected proofs.",
         "parameters": [
           {
             "$ref": "#/components/parameters/IdempotencyKey"
@@ -808,6 +902,12 @@
             "headers": {
               "X-EXPIRES-AT": {
                 "$ref": "#/components/headers/ExpiresAt"
+              },
+              "X-OP-ID": {
+                "$ref": "#/components/headers/KeeperOperationId"
+              },
+              "X-OP-HASH64": {
+                "$ref": "#/components/headers/KeeperOperationHash"
               },
               "Cache-Control": {
                 "$ref": "#/components/headers/CacheControl"
@@ -1147,6 +1247,15 @@
             }
           },
           {
+            "name": "kind",
+            "in": "query",
+            "description": "Exact operation kind, such as key.create or intent:bitcoin.transaction. Use evm for all supported EVM intents.",
+            "schema": {
+              "type": "string",
+              "maxLength": 135
+            }
+          },
+          {
             "name": "search",
             "in": "query",
             "required": false,
@@ -1177,6 +1286,38 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/OperationPage"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/operations/stats": {
+      "get": {
+        "operationId": "operationStats",
+        "tags": [
+          "Operations"
+        ],
+        "summary": "Count operations visible to the signed-in user",
+        "responses": {
+          "200": {
+            "description": "Totals across the visible journal, independent of list filters.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/CacheControl"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationStats"
                 }
               }
             }
@@ -1306,8 +1447,8 @@
         "tags": [
           "Operations"
         ],
-        "summary": "Execute a saved operation once as its owner",
-        "description": "{} commits the collected receipts atomically. Only the owner can execute. A Keeper rejection returns an OperationView with state=FAILED; this HTTP 200 does not mean the native command succeeded. Execution is not automatically retried, including an unknown transport outcome.",
+        "summary": "Submit a complete batch of native proofs or execute a legacy operation",
+        "description": "Only the owner can use this endpoint. New operations start automatically when all required approvals are submitted individually. For legacy operations, {} uses the saved receipts. Read state in the OperationView to determine the outcome, including on HTTP 200.",
         "parameters": [
           {
             "name": "operationId",
@@ -1334,6 +1475,12 @@
             "headers": {
               "Cache-Control": {
                 "$ref": "#/components/headers/CacheControl"
+              },
+              "X-OP-ID": {
+                "$ref": "#/components/headers/KeeperOperationId"
+              },
+              "X-OP-HASH64": {
+                "$ref": "#/components/headers/KeeperOperationHash"
               }
             },
             "content": {
@@ -2880,6 +3027,7 @@
           "System"
         ],
         "summary": "Initialize a peer",
+        "description": "Hub fills omitted values from the cluster manifest and rejects conflicting values. With `seal.shamir` in the manifest, Hub first checks that the peer uses that Shamir split and that `pgp` lists one key per share.",
         "parameters": [
           {
             "$ref": "#/components/parameters/PeerId"
@@ -2916,6 +3064,16 @@
             "headers": {
               "Cache-Control": {
                 "$ref": "#/components/headers/CacheControl"
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid initialization parameters or values that conflict with the Hub configuration.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
               }
             }
           },
@@ -3173,6 +3331,57 @@
           "path": "/v1/keeper/integrity/rotate"
         },
         "description": "All Keeper peers must be restarted after successful integrity-key rotation before key operations resume. This endpoint does not restart processes."
+      }
+    },
+    "/v1/system/integrity/verify": {
+      "post": {
+        "operationId": "verifyIntegritySignature",
+        "tags": [
+          "System"
+        ],
+        "summary": "Verify a signature against the selected Keeper peer's current integrity key",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/PeerId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifyIntegritySignature"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Integrity signature verification result",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/CacheControl"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VerifyResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "x-keeper-operation": {
+          "method": "POST",
+          "path": "/v2/keeper/integrity/verify"
+        }
       }
     },
     "/v1/system/consistency/fix": {
@@ -3493,6 +3702,18 @@
           },
           {
             "$ref": "#/components/parameters/PolicyCursor"
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "description": "Filter by the current saved revision's publication status.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "DRAFT",
+                "PUBLISHED"
+              ]
+            }
           }
         ],
         "responses": {
@@ -3679,6 +3900,94 @@
           }
         },
         "description": "Invalid documents return HTTP 200 with valid=false and diagnostics. Saving/publishing an invalid document returns HTTP 422."
+      }
+    },
+    "/v1/policies/simulate/schema": {
+      "post": {
+        "operationId": "describePolicyScenario",
+        "tags": [
+          "Policies"
+        ],
+        "summary": "Describe the scenario fields and declared calls",
+        "description": "Requires tkeeper.policies.publish.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PolicySourceRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Scenario fields for the supplied source",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PolicySimulationSchema"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/PolicyInvalid"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/policies/simulate": {
+      "post": {
+        "operationId": "simulatePolicy",
+        "tags": [
+          "Policies"
+        ],
+        "summary": "Evaluate a scenario against the supplied authority source",
+        "description": "Requires tkeeper.policies.publish. Hub evaluates the scenario without saving the source or contacting Keeper. External policy decisions return true.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PolicySimulationRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Decision, matching rules and approval thresholds",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PolicySimulationResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/PolicyInvalid"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
       }
     },
     "/v1/policies/publish": {
@@ -4146,6 +4455,110 @@
   },
   "components": {
     "schemas": {
+      "TransactionPreview": {
+        "type": "object",
+        "required": [
+          "format",
+          "artifact",
+          "authorityRef",
+          "network",
+          "details",
+          "explorer"
+        ],
+        "properties": {
+          "format": {
+            "type": "string"
+          },
+          "artifact": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "authorityRef": {
+            "type": "string"
+          },
+          "network": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "details": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "Format-specific decoded fields. All numbers are exact strings and timestamps are RFC 3339 UTC. EVM details include fees, calldata, accessList, callStatus and contractCall. Solana program calls include the declared instruction name in name and the discriminator in method. Payment details include the request summary, expiry and ordered checkout, payment or delegation actions. No policy evaluation occurs.\n"
+          },
+          "explorer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExplorerLinks"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "TransactionPreviewResponse": {
+        "type": "object",
+        "required": [
+          "transaction"
+        ],
+        "properties": {
+          "transaction": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TransactionPreview"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "ExplorerLinks": {
+        "type": "object",
+        "required": [
+          "name",
+          "urls"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "urls": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "EvmContractCall": {
+        "type": "object",
+        "required": [
+          "contract",
+          "name",
+          "method",
+          "arguments"
+        ],
+        "properties": {
+          "contract": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "method": {
+            "type": "string"
+          },
+          "arguments": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        }
+      },
       "KeeperConfiguration": {
         "type": "object",
         "additionalProperties": false,
@@ -4172,7 +4585,7 @@
           "features": {
             "type": "array",
             "uniqueItems": true,
-            "description": "Sorted unique ids of loaded modules, including core and runtime dependencies.",
+            "description": "Sorted unique IDs of loaded Keeper modules.",
             "items": {
               "type": "string"
             },
@@ -4595,12 +5008,7 @@
       "KeeperInitData": {
         "type": "object",
         "additionalProperties": false,
-        "description": "Keeper init data. `threshold=1,total=1` selects mono mode.\n`threshold>1,total>=threshold` selects threshold/MPC mode.\n",
-        "required": [
-          "peerId",
-          "threshold",
-          "total"
-        ],
+        "description": "Supply any values that Hub has not configured for the selected peer.\nA single peer uses 1 for all values. A cluster requires a threshold from 2 to the total.\n",
         "properties": {
           "peerId": {
             "type": "integer",
@@ -4622,6 +5030,17 @@
             "minimum": 1,
             "maximum": 255,
             "description": "Total peers in the quorum. Must be `1` for mono mode and cannot exceed 255."
+          },
+          "pgp": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 255,
+            "description": "Optional OpenPGP public keys for manual Shamir. Keeper encrypts share `i` to `pgp[i]`.\nThe list length must equal the Shamir share total configured on the peer. Each entry\nholds one public key, ASCII-armored or base64 of the binary key, owned by a different\ncustodian. All entries together are limited to 1 MiB. Keeper rejects invalid keys with\n`INVALID_PGP_KEY` and auto-unseal providers reject the field with\n`SEAL_INIT_OPTIONS_NOT_SUPPORTED`.\n",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 65536
+            }
           }
         }
       },
@@ -4645,8 +5064,19 @@
             "type": "array",
             "minItems": 1,
             "maxItems": 255,
+            "description": "Unseal shares. When initialization received `pgp`, each item is the base64-encoded binary OpenPGP message for the key at the same position.",
             "items": {
               "$ref": "#/components/schemas/NonEmptyBase64"
+            }
+          },
+          "pgpFingerprints": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 255,
+            "description": "Present only when initialization received `pgp`. Upper-case hex fingerprint of the primary key that can decrypt the share at the same position in `shares64`.",
+            "items": {
+              "type": "string",
+              "pattern": "^[0-9A-F]{40}([0-9A-F]{24})?$"
             }
           }
         }
@@ -7195,6 +7625,26 @@
           }
         }
       },
+      "VerifyIntegritySignature": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "data64",
+          "signature64"
+        ],
+        "properties": {
+          "data64": {
+            "type": "string",
+            "contentEncoding": "base64",
+            "description": "Exact bytes passed to the signer."
+          },
+          "signature64": {
+            "type": "string",
+            "contentEncoding": "base64",
+            "description": "Keeper peer integrity signature."
+          }
+        }
+      },
       "VerifySignatureRequest": {
         "type": "object",
         "additionalProperties": false,
@@ -7292,7 +7742,7 @@
               "UNKNOWN",
               null
             ],
-            "description": "NOT_SENT means the transport did not send the command. UNKNOWN means execution may have occurred. Hub does not automatically retry."
+            "description": "NOT_SENT means the transport did not send the command. UNKNOWN means execution may have occurred. Hub does not automatically retry an unknown outcome."
           }
         }
       },
@@ -7324,6 +7774,8 @@
           },
           "permissions": {
             "type": "array",
+            "maxItems": 1024,
+            "description": "Permission patterns Keeper resolved for the bearer token through `GET /v1/keeper/control/me`, including negative entries prefixed with `-`. Keeper applies its `auth.jwt.claims` settings, so Hub never reads permission claims itself.",
             "items": {
               "type": "string"
             }
@@ -7481,7 +7933,12 @@
           "serverTime",
           "owner",
           "keeperOrigin",
-          "approvalWorkflow"
+          "approvalWorkflow",
+          "automaticExecution",
+          "kind",
+          "codeCall",
+          "signingPolicies",
+          "policyBaseline"
         ],
         "properties": {
           "operationId": {
@@ -7550,6 +8007,7 @@
           },
           "responseHeaders": {
             "type": "object",
+            "description": "Selected Keeper response headers with lowercase names, including x-op-id and x-op-hash64 when present.",
             "additionalProperties": {
               "type": "array",
               "items": {
@@ -7590,6 +8048,39 @@
           },
           "approvalWorkflow": {
             "type": "boolean"
+          },
+          "automaticExecution": {
+            "type": "boolean",
+            "description": "The operation starts automatically once all required approvals have been collected."
+          },
+          "kind": {
+            "type": "string",
+            "description": "Specific operation kind used to label and filter the journal."
+          },
+          "codeCall": {
+            "type": "boolean",
+            "description": "The signing artifact contains a contract or program call."
+          },
+          "signingPolicies": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "description": "Signing policies requested for the new key generation, when available in the saved request.",
+            "items": {
+              "$ref": "#/components/schemas/OperationPolicy"
+            }
+          },
+          "policyBaseline": {
+            "description": "Signing policies observed on the active generation when the request entered Hub, when available.",
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OperationPolicyBaseline"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -7611,7 +8102,9 @@
           "keyId",
           "mode",
           "needsMyApproval",
-          "receivedByMe"
+          "receivedByMe",
+          "kind",
+          "codeCall"
         ],
         "properties": {
           "operationId": {
@@ -7695,6 +8188,92 @@
           },
           "receivedByMe": {
             "type": "boolean"
+          },
+          "kind": {
+            "type": "string",
+            "description": "Specific operation kind used to label and filter the journal."
+          },
+          "codeCall": {
+            "type": "boolean",
+            "description": "The signing artifact contains a contract or program call."
+          }
+        }
+      },
+      "OperationPolicy": {
+        "type": "object",
+        "required": [
+          "reference",
+          "id",
+          "version",
+          "type"
+        ],
+        "properties": {
+          "reference": {
+            "type": "string"
+          },
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "type": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "OperationPolicyBaseline": {
+        "type": "object",
+        "required": [
+          "generation",
+          "policies"
+        ],
+        "properties": {
+          "generation": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "policies": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperationPolicy"
+            }
+          }
+        }
+      },
+      "OperationStats": {
+        "type": "object",
+        "required": [
+          "total",
+          "blocked",
+          "requiresReview"
+        ],
+        "properties": {
+          "total": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "blocked": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "description": "Failed operations refused with HTTP 403."
+          },
+          "requiresReview": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "description": "Operations waiting for approvals with time remaining to review."
           }
         }
       },
@@ -7787,7 +8366,7 @@
       "OperationExecuteRequest": {
         "type": "object",
         "additionalProperties": false,
-        "description": "Use {} to atomically execute the collected receipts. Legacy owner-supplied proofs are accepted only before any progressive receipt exists. Keeper verifies the final set once; failure is terminal. The saved business request cannot be replaced.",
+        "description": "For legacy operations, {} executes the collected receipts. A complete batch of proofs is accepted only before an individual approval is recorded. Keeper verifies the final set once. The saved action and its arguments are used for execution.",
         "properties": {
           "proofs": {
             "type": "array",
@@ -7949,7 +8528,8 @@
             ]
           },
           "canExecute": {
-            "type": "boolean"
+            "type": "boolean",
+            "description": "The requester can manually execute a legacy operation using its collected receipts."
           },
           "canCancel": {
             "type": "boolean"
@@ -8832,7 +9412,8 @@
             "type": "boolean"
           },
           "requestPeerReady": {
-            "type": "boolean"
+            "type": "boolean",
+            "description": "At least one configured Keeper is ready to receive cluster requests."
           },
           "authentication": {
             "anyOf": [
@@ -8864,11 +9445,13 @@
           "configurationMismatches",
           "dangerousFeatures",
           "actions",
-          "ready"
+          "ready",
+          "deviations"
         ],
         "properties": {
           "id": {
-            "type": "string"
+            "type": "string",
+            "description": "Peer selector. With a cluster manifest it is `<cluster.name>-<id>`."
           },
           "name": {
             "type": "string"
@@ -8947,6 +9530,122 @@
           },
           "audit": {
             "$ref": "#/components/schemas/KeeperAuditView"
+          },
+          "initialization": {
+            "$ref": "#/components/schemas/KeeperInitialization"
+          },
+          "sealShares": {
+            "$ref": "#/components/schemas/ShamirSeal"
+          },
+          "expected": {
+            "$ref": "#/components/schemas/KeeperPeerExpectation"
+          },
+          "identity": {
+            "$ref": "#/components/schemas/KeeperIdentityView"
+          },
+          "deviations": {
+            "type": "array",
+            "description": "Values this peer reported that differ from the cluster manifest, such as `keeperId`, `threshold`, `totalPeers`, `sealProvider`, `shamirTotal` or `shamirThreshold`.",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "ShamirSeal": {
+        "type": "object",
+        "description": "Shamir unseal split, `threshold` of `total` shares.",
+        "required": [
+          "total",
+          "threshold"
+        ],
+        "properties": {
+          "total": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1,
+            "maximum": 255
+          },
+          "threshold": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1,
+            "maximum": 255
+          }
+        }
+      },
+      "KeeperPeerExpectation": {
+        "type": "object",
+        "description": "What the cluster manifest expects this peer to report.",
+        "required": [
+          "keeperId",
+          "threshold",
+          "totalPeers"
+        ],
+        "properties": {
+          "keeperId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "threshold": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalPeers": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "shamir": {
+            "$ref": "#/components/schemas/ShamirSeal"
+          }
+        }
+      },
+      "KeeperIdentityView": {
+        "type": "object",
+        "description": "Trust of the peer's public TLS identity with `publicTls.mode: self`. `PINNED` means Hub connects only to\nthe key with `expectedSpkiSha256`. `PENDING` means the certificate is not published yet, so Hub does not\ncontact the peer. `MISMATCH` means the peer presented `observedSpkiSha256` instead.\n",
+        "required": [
+          "state"
+        ],
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "PINNED",
+              "PENDING",
+              "MISMATCH"
+            ]
+          },
+          "expectedSpkiSha256": {
+            "type": "string"
+          },
+          "observedSpkiSha256": {
+            "type": "string"
+          }
+        }
+      },
+      "KeeperInitialization": {
+        "type": "object",
+        "description": "Initialization values from the cluster manifest for an uninitialized peer.",
+        "required": [
+          "peerId",
+          "threshold",
+          "total"
+        ],
+        "properties": {
+          "peerId": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 255
+          },
+          "threshold": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 255
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 255
           }
         }
       },
@@ -9074,9 +9773,7 @@
       "AuthorityFormat": {
         "type": "string",
         "enum": [
-          "EDICT",
-          "YAML",
-          "JSON"
+          "EDICT"
         ],
         "default": "EDICT"
       },
@@ -9156,7 +9853,8 @@
           "type",
           "version",
           "revision",
-          "updatedAt"
+          "updatedAt",
+          "state"
         ],
         "properties": {
           "id": {
@@ -9175,6 +9873,14 @@
           "updatedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "PUBLISHED"
+            ],
+            "description": "PUBLISHED when the saved source and format match a published release with the same version label."
           }
         }
       },
@@ -9533,6 +10239,206 @@
           }
         }
       },
+      "PolicySimulationRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "source"
+        ],
+        "properties": {
+          "source": {
+            "type": "string"
+          },
+          "format": {
+            "type": "string",
+            "const": "EDICT",
+            "default": "EDICT"
+          },
+          "inputs": {
+            "type": "object",
+            "description": "Scenario fields from describePolicyScenario. Use JSON numbers for exact numbers and Base64 strings for bytes.",
+            "additionalProperties": {
+              "type": [
+                "object",
+                "array",
+                "string",
+                "number",
+                "boolean",
+                "null"
+              ]
+            }
+          },
+          "calls": {
+            "type": "array",
+            "description": "Declared native calls in execution order. Omit for policies without contract or program declarations.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "method"
+              ],
+              "properties": {
+                "method": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Method id from the scenario schema for this exact source."
+                },
+                "arguments": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": [
+                      "object",
+                      "array",
+                      "string",
+                      "number",
+                      "boolean",
+                      "null"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "PolicySimulationSchema": {
+        "type": "object",
+        "required": [
+          "intent",
+          "fields",
+          "methods",
+          "multipleCalls",
+          "externalPdp",
+          "chainId"
+        ],
+        "properties": {
+          "intent": {
+            "type": "string"
+          },
+          "fields": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/PolicyType"
+            }
+          },
+          "methods": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "name",
+                "signature",
+                "namespace",
+                "address",
+                "fields"
+              ],
+              "properties": {
+                "id": {
+                  "type": "integer"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "signature": {
+                  "type": "string"
+                },
+                "namespace": {
+                  "type": "string"
+                },
+                "address": {
+                  "type": "string"
+                },
+                "fields": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "$ref": "#/components/schemas/PolicyType"
+                  }
+                }
+              }
+            }
+          },
+          "multipleCalls": {
+            "type": "boolean"
+          },
+          "externalPdp": {
+            "type": "boolean"
+          },
+          "chainId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "PolicySimulationResult": {
+        "type": "object",
+        "required": [
+          "decision",
+          "matches",
+          "approvals",
+          "externalPdpAssumed"
+        ],
+        "properties": {
+          "decision": {
+            "type": "string",
+            "enum": [
+              "ALLOW",
+              "DENY",
+              "REQUIRES_APPROVAL"
+            ]
+          },
+          "matches": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "policyId",
+                "source",
+                "effect"
+              ],
+              "properties": {
+                "policyId": {
+                  "type": "string"
+                },
+                "source": {
+                  "type": "string"
+                },
+                "effect": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "approvals": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "source",
+                "threshold",
+                "total"
+              ],
+              "properties": {
+                "source": {
+                  "type": "string"
+                },
+                "threshold": {
+                  "type": "integer"
+                },
+                "total": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "externalPdpAssumed": {
+            "type": "boolean",
+            "description": "A rule invoked an external policy decision and received the simulation value true."
+          }
+        }
+      },
       "PolicyType": {
         "type": "object",
         "required": [
@@ -9764,6 +10670,20 @@
       }
     },
     "headers": {
+      "KeeperOperationId": {
+        "description": "UUID assigned by Keeper to the decoded operation.",
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "KeeperOperationHash": {
+        "description": "Base64-encoded SHA-256 hash of the Keeper operation.",
+        "schema": {
+          "type": "string",
+          "contentEncoding": "base64"
+        }
+      },
       "ExpiresAt": {
         "description": "Native approval/registration deadline as Unix timestamp in seconds. JSON expiresAt on WebAuthn options uses milliseconds; Hub operation dates use RFC 3339. Retrying does not renew the deadline.",
         "schema": {
@@ -9822,6 +10742,12 @@
           },
           "X-EXPIRES-AT": {
             "$ref": "#/components/headers/ExpiresAt"
+          },
+          "X-OP-ID": {
+            "$ref": "#/components/headers/KeeperOperationId"
+          },
+          "X-OP-HASH64": {
+            "$ref": "#/components/headers/KeeperOperationHash"
           }
         },
         "content": {

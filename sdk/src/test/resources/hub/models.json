@@ -79,5 +79,18 @@
   "HubProblem": "org.exploit.tkeeper.sdk.model.hub.error.HubProblem",
   "ShortStatus": "org.exploit.tkeeper.sdk.model.hub.system.KeeperShortStatus",
   "ErrorMessage": "org.exploit.tkeeper.sdk.model.hub.error.KeeperError",
-  "PolicyType": "org.exploit.tkeeper.sdk.model.hub.policy.PolicyType"
+  "PolicyType": "org.exploit.tkeeper.sdk.model.hub.policy.PolicyType",
+  "OperationStats": "org.exploit.tkeeper.sdk.model.hub.operation.OperationStats",
+  "OperationPolicy": "org.exploit.tkeeper.sdk.model.hub.operation.OperationPolicy",
+  "OperationPolicyBaseline": "org.exploit.tkeeper.sdk.model.hub.operation.OperationPolicyBaseline",
+  "PolicySimulationRequest": "org.exploit.tkeeper.sdk.model.hub.policy.PolicySimulationRequest",
+  "PolicySimulationResult": "org.exploit.tkeeper.sdk.model.hub.policy.PolicySimulationResult",
+  "PolicySimulationSchema": "org.exploit.tkeeper.sdk.model.hub.policy.PolicySimulationSchema",
+  "KeeperIdentityView": "org.exploit.tkeeper.sdk.model.hub.system.KeeperIdentityView",
+  "KeeperInitialization": "org.exploit.tkeeper.sdk.model.hub.system.KeeperInitialization",
+  "ShamirSeal": "org.exploit.tkeeper.sdk.model.hub.system.ShamirSeal",
+  "KeeperPeerExpectation": "org.exploit.tkeeper.sdk.model.hub.system.KeeperPeerExpectation",
+  "ExplorerLinks": "org.exploit.tkeeper.sdk.model.hub.signature.ExplorerLinks",
+  "TransactionPreview": "org.exploit.tkeeper.sdk.model.hub.signature.TransactionPreview",
+  "TransactionPreviewResponse": "org.exploit.tkeeper.sdk.model.hub.signature.TransactionPreviewResponse"
 }
