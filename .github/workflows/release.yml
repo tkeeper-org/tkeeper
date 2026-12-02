@@ -7,9 +7,11 @@ name: Release
 # Pushes to main publish nothing.
 #
 # A tag vX.Y.Z publishes X.Y.Z, X.Y (if this is the newest patch of X.Y) and latest
-# (if this is the newest release) in every edition repository. X.Y.Z is never
-# overwritten. Base images are pinned by digest, so fresh base images ship as a new
-# patch release. The tagged commit must have passed the Release Gate workflow on main.
+# (if this is the newest release) in every edition repository. A release candidate tag
+# vX.Y.Z-rc.N publishes only X.Y.Z-rc.N and is refused once vX.Y.Z exists. Both check
+# X.Y.Z against the version in build.gradle. No published tag is ever overwritten.
+# Base images are pinned by digest, so fresh base images ship as a new patch release.
+# The tagged commit must have passed the Release Gate workflow on main.
 #
 # Untrusted build steps never hold registry credentials. Each image is built per
 # architecture on a native runner, pushed to a throwaway local registry, checked with
@@ -19,7 +21,9 @@ name: Release
 
 on:
   push:
-    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+      - 'v[0-9]+.[0-9]+.[0-9]+-rc.[0-9]+'
 
 permissions:
   contents: read
@@ -61,18 +65,25 @@ jobs:
         run: |
           set -euo pipefail
           version="${REF_NAME#v}"
-          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error::Version must look like 1.2.3, got '$version'"
+          pattern='^([0-9]+\.[0-9]+\.[0-9]+)(-rc\.[1-9][0-9]*)?$'
+          if ! [[ "$version" =~ $pattern ]]; then
+            echo "::error::Version must look like 1.2.3 or 1.2.3-rc.1, got '$version'"
             exit 1
           fi
+          base="${BASH_REMATCH[1]}"
+          candidate="${BASH_REMATCH[2]}"
           revision="$(git rev-parse --verify "refs/tags/v$version^{commit}")"
           if ! git merge-base --is-ancestor "$revision" origin/main; then
             echo "::error::Tag v$version points to $revision, which is not on main"
             exit 1
           fi
           declared="$(git show "$revision:build.gradle" | sed -n "s/^version = '\(.*\)'$/\1/p")"
-          if [ "$declared" != "$version" ]; then
+          if [ "$declared" != "$base" ]; then
             echo "::error::Tag v$version does not match build.gradle ($declared)"
+            exit 1
+          fi
+          if [ -n "$candidate" ] && git rev-parse --verify --quiet "refs/tags/v$base" > /dev/null; then
+            echo "::error::v$base is already released; a release candidate must come before it"
             exit 1
           fi
 
@@ -86,14 +97,16 @@ jobs:
 
           editions="$(git show "$revision:scripts/release/editions.json" | jq -c '[.[].image]')"
 
-          releases="$(git tag --list 'v*' | sed -n 's/^v\([0-9]*\.[0-9]*\.[0-9]*\)$/\1/p' | sort -V)"
-          minor="${version%.*}"
           tags="$version"
-          if [ "$(grep "^${minor//./\\.}\." <<<"$releases" | tail -n 1)" = "$version" ]; then
-            tags="$tags $minor"
-          fi
-          if [ "$(tail -n 1 <<<"$releases")" = "$version" ]; then
-            tags="$tags latest"
+          if [ -z "$candidate" ]; then
+            releases="$(git tag --list 'v*' | sed -n 's/^v\([0-9]*\.[0-9]*\.[0-9]*\)$/\1/p' | sort -V)"
+            minor="${version%.*}"
+            if [ "$(grep "^${minor//./\\.}\." <<<"$releases" | tail -n 1)" = "$version" ]; then
+              tags="$tags $minor"
+            fi
+            if [ "$(tail -n 1 <<<"$releases")" = "$version" ]; then
+              tags="$tags latest"
+            fi
           fi
 
           {
@@ -319,7 +332,7 @@ jobs:
           set -euo pipefail
           auth=(--authfile "$HOME/.docker/config.json")
           if skopeo inspect "${auth[@]}" --raw "docker://$REPOSITORY:$VERSION" > /dev/null 2>&1; then
-            echo "::error::$REPOSITORY:$VERSION already exists; publish a new patch release instead"
+            echo "::error::$REPOSITORY:$VERSION already exists; tag a new release instead"
             exit 1
           fi
       - name: Push and tag
