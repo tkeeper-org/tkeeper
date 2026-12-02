@@ -179,6 +179,56 @@ all peers.
 Assign the permission pattern itself as the role or group value, such as an Entra ID app role
 with the value `tkeeper.key.cold-*.sign`.
 
+### Several issuers
+
+`auth.jwt.issuers` accepts tokens from several identity providers, for example a partner's
+corporate SSO or the platform tokens of AI agents (Kubernetes service accounts, cloud workload
+identity, GitHub Actions). See
+[Several issuers](../deployment/configuration.md#several-issuers) for the configuration.
+
+TKeeper reads `iss` from the token, picks the entry with that `issuer`, and checks the signature
+and every claim rule with that entry's JWKS and settings only. It never tries the keys of
+another entry. A token with an unknown or missing `iss` is rejected with `Invalid issuer`.
+
+#### Subjects
+
+The keeper subject is the entry's `subject-prefix` followed by `sub`. With
+`subject-prefix = "partner:"`, `sub = "alice"` becomes `partner:alice`, so an `alice` from
+another provider is a different identity. The subject is what TKeeper records and compares:
+
+- audit events (`auth.subject` and `auth.actor`);
+- the subject bound into a mandate, and the check that the mandate's subject matches the
+  caller when peers co-sign it;
+- the initiator of a WebAuthn approver registration, which only that subject can finish;
+- `GET /v1/keeper/control/me`.
+
+One entry may omit the prefix and keeps `sub` unchanged. Add new issuers with a prefix and
+leave the existing one without, so stored subjects stay valid. A token from the entry
+without a prefix is rejected with `Invalid subject` when its `sub` starts with another
+entry's prefix, so it cannot impersonate a prefixed identity. Prefixes cannot equal or
+start one another for the same reason.
+
+Adding a prefix to an entry that had none changes its subjects. Pending approver
+registrations and unexpired mandates of those users stop matching.
+
+#### Limit
+
+`claims.permissions.limit` is a ceiling for one issuer. A request needs a permission that the
+token grants **and** that the limit allows. The limit never adds a permission. It uses the
+same patterns as permissions, including `-` for exclusions:
+
+```hocon
+claims.permissions.limit = ["tkeeper.key.agent-*.sign", "-tkeeper.key.agent-treasury.sign"]
+```
+
+Use it so that a partner or agent identity provider cannot grant administrative permissions,
+whatever it puts into its tokens. Every peer validates forwarded tokens with its own
+configuration and applies its own limit, so use the same `auth.jwt` configuration on all peers.
+`GET /v1/keeper/control/me` returns the limit as `limit` next to `permissions`.
+
+Approvals do not come from tokens. They are signatures from the approvers named in the Edict
+policy, so adding an issuer does not let its users approve operations.
+
 ## Permission model
 
 The optional [mandate module](../../features/mandate/README.md) authorizes a specific
@@ -298,13 +348,17 @@ contain `auth.jwt.audience`. `Invalid claim: <name>` means a required claim is m
 from `auth.jwt.claims.required`.
 `Invalid permission claim` means a kept permission value is not a valid pattern; the TKeeper log
 names it.
+`Invalid issuer` means `iss` matches no `auth.jwt.issuers` entry, or no configured `issuer`.
+`Invalid subject` means `sub` is missing, or a token from the entry without `subject-prefix` has a
+`sub` that starts with another entry's prefix.
 
 ### `ACCESS_DENIED`
 
 The token is valid, but its permissions do not allow the operation. The details contain the missing
 permission: `Missing permission: tkeeper.key.hot-wallet.sign`. Check negative
-permissions and `auth.jwt.claims.permissions.deny` too. A matching negative permission rejects the request
+permissions, `auth.jwt.claims.permissions.deny` and the issuer's `permissions.limit` too. A matching negative permission rejects the request
 even when a broad grant matches.
 
 `GET /v1/keeper/control/me` returns the permissions TKeeper resolved for the token, including local
-deny entries. Values ignored by the claim, prefix, or namespace rules do not appear there.
+deny entries, and the issuer's `limit` when one is set. Values ignored by the claim, prefix, or
+namespace rules do not appear there.

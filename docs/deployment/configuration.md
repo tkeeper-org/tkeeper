@@ -464,6 +464,8 @@ auth.jwt.claims {
 | `permissions.from` | `["permissions"]` | non-empty list of claim names, JSON Pointers starting with `/`, or `{ claim, prefix }` objects |
 | `permissions.deny` | `[]` | patterns starting with `tkeeper.`, applied as negative permissions to every token |
 
+`permissions.limit` is also accepted here. See [Several issuers](#several-issuers).
+
 Invalid entries fail startup with the field path:
 `auth.jwt.claims.permissions.deny[0] must start with 'tkeeper.'`. See
 [Authentication and authorization](../security-model/authentication-authorization.md#claims)
@@ -473,6 +475,68 @@ Remote `jwks-location` and OIDC discovery URLs must use HTTPS. A local JWK set f
 `file:` URI is also supported. OIDC callbacks must use HTTPS, except for loopback callbacks
 used during local development. A JWKS served under a private CA needs that CA in
 [`keeper.trust.ca-files`](#outbound-trust).
+
+### Several issuers
+
+To accept tokens from more than one identity provider, list them under `auth.jwt.issuers`:
+
+```hocon
+auth {
+  type = "jwt"
+
+  jwt.issuers = [
+    {
+      issuer = "https://login.example.com"
+      jwks-location = "https://login.example.com/.well-known/jwks.json"
+      audience = "tkeeper"
+      oidc {
+        client-id = "tkeeper-hub"
+        discovery-url = "https://login.example.com/.well-known/openid-configuration"
+        callback-url = "https://hub.example.com/oidc/callback"
+      }
+    },
+    {
+      issuer = "https://idp.partner.example"
+      jwks-location = "https://idp.partner.example/jwks"
+      audience = "tkeeper"
+      subject-prefix = "partner:"
+      claims.permissions.limit = ["tkeeper.key.partner-*.sign", "tkeeper.key.partner-*.public"]
+    },
+    {
+      issuer = "https://kubernetes.default.svc"
+      jwks-location = "/var/run/tkeeper/k8s-jwks.json"
+      audience = "tkeeper"
+      subject-prefix = "k8s:"
+      claims.permissions.limit = ["tkeeper.key.agent-*.sign"]
+    }
+  ]
+}
+```
+
+Each entry takes the same fields as the single `auth.jwt` block, and two more:
+
+| Field | Default | Rule |
+| --- | --- | --- |
+| `subject-prefix` | none | added in front of `sub` to form the keeper subject; 1 to 128 characters, no whitespace |
+| `claims.permissions.limit` | none | non-empty list of patterns starting with `tkeeper.`; a pattern may start with `-` |
+
+Rules for the list:
+
+- every entry sets `issuer`, and no two entries share it;
+- every entry except at most one sets a `subject-prefix`. No prefix may equal or start
+  another. The entry without a prefix keeps `sub` as the subject, so an existing
+  deployment can add issuers without changing its subjects;
+- at most one entry sets `oidc`. It is the sign-in that Hub offers;
+- `auth.jwt.issuers` cannot be mixed with other fields directly under `auth.jwt`.
+
+Keeper picks the entry whose `issuer` equals the token's `iss` claim and checks the signature
+only with that entry's JWKS. A token with an unknown or missing `iss` is rejected.
+
+The single `auth.jwt` block stays valid and works as before. It also accepts
+`subject-prefix` and `claims.permissions.limit`.
+
+See [Several issuers](../security-model/authentication-authorization.md#several-issuers) for
+how subjects and limits are enforced.
 
 ## Sessions
 
