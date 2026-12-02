@@ -29,7 +29,7 @@ RUN jvm_version=$(rpm -q --qf '%{VERSION}-%{RELEASE}' java-25-openjdk-devel) \
  && ln -sf /etc/pki/java/cacerts /opt/tkeeper-java/lib/security/cacerts \
  && microdnf clean all
 
-FROM registry.access.redhat.com/ubi9/ubi:9.7@sha256:e9a31af6530caffa3551f266c51a0d43b602e8f76a0dc12826dbeebceb487c92
+FROM registry.access.redhat.com/ubi9/ubi:9.9@sha256:7e9e550cff08de263c70e4808b5d93d3cc9efd371e23e5ef2700919896696609
 
 ARG TKEEPER_VERSION=dev
 ARG TKEEPER_RELEASE=1
