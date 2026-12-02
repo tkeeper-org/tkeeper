@@ -271,6 +271,12 @@ primary token and invitation, with no additional permission. The writer validate
 the forwarded token independently. Protocol rounds, certified registry delivery and
 marker-bound commit or cancellation calls use peer authentication and stored state.
 
+A keeper also rejects these entrypoints from a peer configured with
+`keeper.peers[].can-initiate = false`, after verifying that peer's request signature and before
+authenticating the forwarded actor. Routes that any session participant sends to another, such as
+the ECC recovery mask exchange, stay open to that peer. See
+[Peer initiation](../deployment/configuration.md#peer-initiation).
+
 On first contact, a peer proves its integrity key with the shared bootstrap token. After that, the integrity key is pinned for the lifetime of the process. If `keeper.peers[].tls-spki-sha256` is configured, TKeeper first verifies that the mTLS client certificate matches the claimed peer id. This removes network-first bootstrap enrollment from the trust decision.
 
 Authenticated internal responses include the peer identity, request hash and nonce, response timestamp, body hash, boot proof, and `X-RESPONSE-SIGNATURE`. The caller verifies the status, media type, and body before accepting the response. Unsigned, replayed, cross-peer, or request-substituted responses are rejected.

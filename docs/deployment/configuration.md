@@ -316,6 +316,36 @@ mTLS restricts internal API access and protects forwarded actor credentials from
 
 Outside dev mode, protected peer protocol routes reject plaintext even if request signatures are otherwise valid. Health and integrity-public-key discovery remain available for deployment health checks and enrollment.
 
+## Peer initiation
+
+By default, any configured peer can coordinate an operation that involves this keeper. Set
+`can-initiate = false` on a peer to stop it from starting operations here:
+
+```hocon
+keeper.peers = [
+  { id = 2, internal-url = "https://keeper-2:9090" }
+  { id = 3, internal-url = "https://keeper-3:9090", can-initiate = false }
+  { id = 4, internal-url = "https://keeper-4:9090", can-initiate = false }
+]
+```
+
+The keeper then rejects every internal entrypoint from peer 3 or 4 with `ACCESS_DENIED`
+before the handler runs. Examples include signing and DKG initialization, trusted-dealer import,
+destroy preparation, consistency mutations, approver registry changes, recovery, mandate issuance
+and ECIES decryption. Peers 3 and 4 still take part in operations started by an allowed peer:
+protocol rounds, commits and the ECC recovery mask exchange are accepted from them as before.
+
+The setting applies only to the keeper that has it. Combine it with the threshold. For example, in a
+3-of-4 cluster where keepers 1 and 2 forbid initiation from 3 and 4, every operation needs keeper 1
+or 2, so only keeper 1 or 2 can start one. Peers 3 and 4 cannot start an operation, even together.
+
+Approver registry changes are ordered by the peer with the lowest ID and need every member.
+Do not forbid initiation from that peer, or registry changes fail on every keeper.
+
+Send requests to a keeper that the other peers allow to initiate. The keeper that receives a
+request coordinates it. If that keeper is forbidden, the peers that forbid it reject their part
+with `ACCESS_DENIED`. Each rejecting keeper logs `Peer <id> is not allowed to initiate <path>`.
+
 ## Authentication
 
 JWT authentication is configured under `auth.jwt`:
@@ -570,6 +600,10 @@ See [Policy decision points](../edict/policy-decision-points.md) for the request
 ### Peer calls fail
 
 Check `keeper.peers`. Each node lists the other peers, not itself.
+
+An operation that fails with `ACCESS_DENIED` from a peer while its permissions are correct can be
+blocked by that peer's `can-initiate = false` for the coordinator. Check the peer's log for
+`is not allowed to initiate` and see [Peer initiation](#peer-initiation).
 
 ### Authority OCI pull fails with TLS errors
 
