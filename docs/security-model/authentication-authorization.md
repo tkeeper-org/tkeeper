@@ -281,7 +281,7 @@ On first contact, a peer proves its integrity key with the shared bootstrap toke
 
 Authenticated internal responses include the peer identity, request hash and nonce, response timestamp, body hash, boot proof, and `X-RESPONSE-SIGNATURE`. The caller verifies the status, media type, and body before accepting the response. Unsigned, replayed, cross-peer, or request-substituted responses are rejected.
 
-Protected internal routes require TLS outside dev mode. Mutual TLS with per-peer SPKI binding authenticates the transport peer. Signed requests and responses separately bind protocol content and session intent.
+Protected internal routes require TLS outside dev mode. Mutual TLS with per-peer SPKI binding authenticates the transport peer. When every peer has a pin, the pins replace the trust stores on both sides of the connection. See [Pins without trust stores](../deployment/configuration.md#pins-without-trust-stores). Signed requests and responses separately bind protocol content and session intent.
 
 Protect the bootstrap token as cluster enrollment authority. Without mTLS SPKI binding, an attacker with network access to an unenrolled peer and knowledge of the token may be able to pin an attacker-controlled peer identity before the legitimate peer connects.
 

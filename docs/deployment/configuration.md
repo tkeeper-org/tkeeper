@@ -310,7 +310,47 @@ openssl x509 -in peer-2-client.crt -pubkey -noout \
   | openssl base64 -A
 ```
 
-If one peer entry has `tls-spki-sha256`, every peer entry must have a valid, distinct pin. TKeeper also requires internal TLS client authentication and an outbound client key store in that configuration.
+If one peer entry has `tls-spki-sha256`, every peer entry must have a valid, distinct pin. TKeeper also requires internal TLS client authentication and an outbound client identity in that configuration.
+
+### Pins without trust stores
+
+When every peer entry has `tls-spki-sha256`, the pins are enough to authenticate peers and
+both trust stores become optional:
+
+- the peer client accepts an internal server only if its certificate's SPKI matches the pin
+  of the peer at that host and port, and the certificate is within its validity period;
+- the internal server with `client-auth = true` accepts a client certificate only if its SPKI
+  matches one of the peer pins. The peer authentication then checks that the pin belongs to
+  the peer id that signed the request.
+
+Self-signed peer certificates work in this mode. The peer identity can be PEM files instead
+of a key store:
+
+```hocon
+keeper.server.internal.tls {
+  enabled = true
+  client-auth = true
+  certificate-chain-path = "/etc/tkeeper/peer/tls.crt"
+  private-key-path = "/etc/tkeeper/peer/tls.key"
+  refresh-every = 1h
+}
+
+keeper.client {
+  tls = true
+  certificate-chain-path = "/etc/tkeeper/peer/tls.crt"
+  private-key-path = "/etc/tkeeper/peer/tls.key"
+  refresh-every = 1h
+}
+```
+
+`keeper.client.private-key-password` is optional. `certificate-chain-path` and
+`private-key-path` must be set together and cannot be combined with `key-store-path`. With
+`refresh-every`, both identities are reread at that interval. A broken or mismatched pair is
+logged and the last valid identity stays in use. Renew a certificate with the same key so its
+pin stays valid.
+
+If a trust store is also configured, TKeeper keeps validating the chain against it in addition
+to the pin.
 
 mTLS restricts internal API access and protects forwarded actor credentials from network interception. With SPKI pins configured, it also binds the claimed peer id to its certificate. TKeeper still verifies signatures over peer requests because TLS does not bind protocol messages to TKeeper sessions.
 
@@ -514,6 +554,8 @@ Common environment variables:
 | `KEEPER_INTERNAL_TLS_CLIENT_AUTH` | `keeper.server.internal.tls.client-auth` |
 | `KEEPER_INTERNAL_TLS_TRUST_STORE_PATH` | `keeper.server.internal.tls.trust-store-path` |
 | `KEEPER_CLIENT_KEY_STORE_PATH` | `keeper.client.key-store-path` |
+| `KEEPER_CLIENT_CERT_CHAIN_PATH` | `keeper.client.certificate-chain-path` |
+| `KEEPER_CLIENT_PRIVATE_KEY_PATH` | `keeper.client.private-key-path` |
 
 ## Edict
 
