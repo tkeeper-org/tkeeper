@@ -1007,10 +1007,20 @@ tasks.register('verifyEdictDocumentation', JavaExec) {
     inputs.files(fileTree('docs') { include '**/*.md' }, file('tools/VerifyEdictDocs.java'))
 }
 
+tasks.register('releaseScriptTest', Exec) {
+    group = 'verification'
+    description = 'Runs the unit tests of the release edition check and OCI layout scripts.'
+    executable = 'python3'
+    args '-I', '-B', '-m', 'unittest', 'discover', '-s', 'scripts/release/tests', '-p', 'test_*.py'
+    inputs.dir('scripts/release')
+    outputs.upToDateWhen { false }
+}
+
 def releaseChecksBeforeContainers = [
         tasks.named('test'),
         ':edict:check',
         tasks.named('verifyEdictDocumentation'),
+        tasks.named('releaseScriptTest'),
         ':build-tools:helidon-codegen:test',
         ':sdk:test',
         ':integration-tests:test',
