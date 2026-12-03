@@ -276,7 +276,7 @@ Do not blindly retry policy, permission, or validation failures. Preserve `impos
 
 Hub HTTP failures throw `HubException`. Inspect its status and structured error body to decide how to
 handle the failure. `requiresSignIn()` identifies a Hub session that needs authentication; a forwarded
-Keeper 401 alone does not require a new Hub session. See [Hub errors](HUB.md#errors-and-tests).
+Keeper 401 alone does not require a new Hub session. See [Hub errors](HUB.md#errors).
 
 ## Contract
 

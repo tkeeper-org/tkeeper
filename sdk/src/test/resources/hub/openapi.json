@@ -3,7 +3,7 @@
   "info": {
     "title": "TKeeper Hub API",
     "version": "1.0.0",
-    "description": "Public REST contract for TKeeper Hub. Use the Hub origin as the SDK base URL.\nSend the existing SSO access JWT as Authorization: Bearer <token>. /auth/config is public.\nNative commands preserve Keeper status and selected response headers. Saved commands can\nreturn 202 with an OperationView; execution may fail after HTTP 200, so inspect operation state.\nX-OP-ID and X-OP-HASH64 identify a decoded Keeper operation. The execute route returns these\nheaders even if Keeper rejects the operation. The saved result also includes them in responseHeaders.\nIdempotency-Key is mandatory for refresh, rotate, destroy, sign and compose. Do not automatically\nretry mutations after an unknown transport outcome.\nHub dates are RFC 3339 UTC strings. Native JSON ceremony expiresAt uses Unix milliseconds;\nX-EXPIRES-AT uses Unix seconds. Approval deadlines are never extended by reads or retries.\nHTTP bodies are limited to 12 MiB; native Keeper command JSON is limited to 10 MiB.\nUse describeAuthority to obtain the schema for an installed authority command.\nMCP is a separate protocol at /mcp; its tool catalogue is discovered through tools/list."
+    "description": "Public REST contract for TKeeper Hub. Use the Hub origin as the SDK base URL.\nSend the existing SSO access JWT as Authorization: Bearer <token>. /auth/config is public.\nNative commands preserve Keeper status and selected response headers. Saved commands can\nreturn 202 with an OperationView; execution may fail after HTTP 200, so inspect operation state.\nX-OP-ID and X-OP-HASH64 identify a decoded Keeper operation. The execute route returns these\nheaders even if Keeper rejects the operation. The saved result also includes them in responseHeaders.\nIdempotency-Key is mandatory for refresh, rotate, destroy, sign and compose. Do not automatically\nretry mutations after an unknown transport outcome.\nHub dates are RFC 3339 UTC strings. Native JSON ceremony expiresAt uses Unix milliseconds;\nX-EXPIRES-AT uses Unix seconds. Approval deadlines are never extended by reads or retries.\nHTTP bodies are limited to 12 MiB; native Keeper command JSON is limited to 10 MiB.\nUse describeAuthority to obtain the schema for an installed authority command.\nMCP is a separate protocol at /mcp; its tool catalogue is discovered through tools/list.\nThe OCI read API at /v2/ uses separate Basic credentials."
   },
   "servers": [
     {
@@ -48,6 +48,10 @@
     {
       "name": "Policies",
       "description": "Edict authority sources, drafts and OCI releases"
+    },
+    {
+      "name": "OCI",
+      "description": "Read access to published authority artifacts"
     },
     {
       "name": "Compliance",
@@ -3996,7 +4000,7 @@
         "tags": [
           "Policies"
         ],
-        "summary": "Publish the expected draft revision to OCI",
+        "summary": "Publish the expected draft revision in Hub",
         "parameters": [
           {
             "$ref": "#/components/parameters/PolicyId"
@@ -4014,7 +4018,7 @@
         },
         "responses": {
           "200": {
-            "description": "Successful response",
+            "description": "The committed release with an immutable OCI reference",
             "headers": {
               "Cache-Control": {
                 "$ref": "#/components/headers/CacheControl"
@@ -4031,6 +4035,15 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          },
           "default": {
             "$ref": "#/components/responses/Error"
           },
@@ -4038,7 +4051,7 @@
             "$ref": "#/components/responses/PolicyInvalid"
           }
         },
-        "description": "Requires tkeeper.policies.publish. Published releases are immutable and digest-pinned. Publishing does not update existing keys."
+        "description": "Requires tkeeper.policies.publish and a configured Hub OCI origin. Publishing the current draft revision again returns the same release when the source, registry origin and repository match. Assign the OCI reference to keys separately."
       }
     },
     "/v1/policies/versions": {
@@ -4166,52 +4179,6 @@
             "$ref": "#/components/responses/Error"
           }
         }
-      }
-    },
-    "/v1/policies/versions/{releaseId}/publish": {
-      "post": {
-        "operationId": "retryPolicyPublication",
-        "tags": [
-          "Policies"
-        ],
-        "summary": "Retry an existing pending OCI publication",
-        "parameters": [
-          {
-            "name": "releaseId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful response",
-            "headers": {
-              "Cache-Control": {
-                "$ref": "#/components/headers/CacheControl"
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PolicyVersion"
-                }
-              }
-            }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          },
-          "422": {
-            "$ref": "#/components/responses/PolicyInvalid"
-          }
-        },
-        "description": "Requires tkeeper.policies.publish. Published releases are immutable and digest-pinned. Publishing does not update existing keys."
       }
     },
     "/v1/policies/registry/tags": {
@@ -4448,6 +4415,310 @@
           },
           "default": {
             "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v2/": {
+      "get": {
+        "operationId": "checkOciRegistry",
+        "tags": [
+          "OCI"
+        ],
+        "summary": "Check OCI read access",
+        "security": [
+          {
+            "OciPullAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The credentials grant read access",
+            "headers": {
+              "Docker-Distribution-API-Version": {
+                "schema": {
+                  "type": "string",
+                  "const": "registry/2.0"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/OciUnauthorized"
+          }
+        }
+      }
+    },
+    "/v2/{repository}/manifests/{reference}": {
+      "get": {
+        "operationId": "pullOciManifest",
+        "tags": [
+          "OCI"
+        ],
+        "summary": "Fetch an Edict artifact manifest by SHA-256 or publication tag",
+        "security": [
+          {
+            "OciPullAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OciRepository"
+          },
+          {
+            "$ref": "#/components/parameters/OciManifestReference"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Exact OCI image manifest bytes",
+            "headers": {
+              "Docker-Content-Digest": {
+                "$ref": "#/components/headers/OciDigest"
+              },
+              "Content-Length": {
+                "$ref": "#/components/headers/OciContentLength"
+              }
+            },
+            "content": {
+              "application/vnd.oci.image.manifest.v1+json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/OciUnauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/OciError"
+          },
+          "406": {
+            "$ref": "#/components/responses/OciError"
+          }
+        }
+      },
+      "head": {
+        "operationId": "checkOciManifest",
+        "tags": [
+          "OCI"
+        ],
+        "summary": "Read the digest and size of an Edict artifact manifest",
+        "security": [
+          {
+            "OciPullAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OciRepository"
+          },
+          {
+            "$ref": "#/components/parameters/OciManifestReference"
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/OciMetadata"
+          },
+          "401": {
+            "$ref": "#/components/responses/OciUnauthorized"
+          },
+          "404": {
+            "description": "Repository or manifest not found"
+          },
+          "406": {
+            "description": "Unsupported manifest media type"
+          }
+        }
+      }
+    },
+    "/v2/{repository}/blobs/{digest}": {
+      "get": {
+        "operationId": "pullOciBlob",
+        "tags": [
+          "OCI"
+        ],
+        "summary": "Fetch an artifact config or Edict source by SHA-256",
+        "security": [
+          {
+            "OciPullAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OciRepository"
+          },
+          {
+            "$ref": "#/components/parameters/OciBlobDigest"
+          },
+          {
+            "name": "Range",
+            "in": "header",
+            "description": "One byte range",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Range",
+            "in": "header",
+            "description": "Requests with this header receive the full blob",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Exact config or source bytes",
+            "headers": {
+              "Docker-Content-Digest": {
+                "$ref": "#/components/headers/OciDigest"
+              },
+              "Content-Length": {
+                "$ref": "#/components/headers/OciContentLength"
+              },
+              "Accept-Ranges": {
+                "schema": {
+                  "type": "string",
+                  "const": "bytes"
+                }
+              }
+            },
+            "content": {
+              "application/octet-stream": {}
+            }
+          },
+          "206": {
+            "description": "Requested bytes",
+            "headers": {
+              "Docker-Content-Digest": {
+                "$ref": "#/components/headers/OciDigest"
+              },
+              "Content-Range": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/octet-stream": {}
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/OciUnauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/OciError"
+          },
+          "416": {
+            "description": "Range lies outside the blob",
+            "headers": {
+              "Content-Range": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "head": {
+        "operationId": "checkOciBlob",
+        "tags": [
+          "OCI"
+        ],
+        "summary": "Read the digest and size of an OCI blob",
+        "security": [
+          {
+            "OciPullAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OciRepository"
+          },
+          {
+            "$ref": "#/components/parameters/OciBlobDigest"
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/OciMetadata"
+          },
+          "401": {
+            "$ref": "#/components/responses/OciUnauthorized"
+          },
+          "404": {
+            "description": "Repository or blob not found"
+          }
+        }
+      }
+    },
+    "/v2/{repository}/tags/list": {
+      "get": {
+        "operationId": "listOciTags",
+        "tags": [
+          "OCI"
+        ],
+        "summary": "List authority publication tags in lexical order",
+        "security": [
+          {
+            "OciPullAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OciRepository"
+          },
+          {
+            "name": "n",
+            "in": "query",
+            "description": "Page size. The server caps each page at 100 tags. Zero returns an empty list.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 100
+            }
+          },
+          {
+            "name": "last",
+            "in": "query",
+            "description": "Exclusive tag cursor",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of publication tags",
+            "headers": {
+              "Link": {
+                "description": "Relative URL for the next page when more tags are available",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegistryTags"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/OciError"
+          },
+          "401": {
+            "$ref": "#/components/responses/OciUnauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/OciError"
           }
         }
       }
@@ -7770,12 +8041,21 @@
             "type": "string"
           },
           "subject": {
-            "type": "string"
+            "type": "string",
+            "description": "The Keeper subject, including the configured issuer prefix if present."
           },
           "permissions": {
             "type": "array",
             "maxItems": 1024,
             "description": "Permission patterns Keeper resolved for the bearer token through `GET /v1/keeper/control/me`, including negative entries prefixed with `-`. Keeper applies its `auth.jwt.claims` settings, so Hub never reads permission claims itself.",
+            "items": {
+              "type": "string"
+            }
+          },
+          "limit": {
+            "type": "array",
+            "maxItems": 1024,
+            "description": "Optional permission ceiling from Keeper. An action must match both lists. An empty limit denies every action that requires a permission.",
             "items": {
               "type": "string"
             }
@@ -9932,7 +10212,6 @@
       "PolicyPublicationState": {
         "type": "string",
         "enum": [
-          "PENDING",
           "PUBLISHED"
         ]
       },
@@ -9991,10 +10270,7 @@
             "format": "date-time"
           },
           "publishedAt": {
-            "type": [
-              "string",
-              "null"
-            ],
+            "type": "string",
             "format": "date-time"
           },
           "createdByIssuer": {
@@ -10568,9 +10844,80 @@
             ]
           }
         }
+      },
+      "RegistryTags": {
+        "type": "object",
+        "required": [
+          "name",
+          "tags"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "OciError": {
+        "type": "object",
+        "required": [
+          "errors"
+        ],
+        "properties": {
+          "errors": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "code",
+                "message"
+              ],
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "parameters": {
+      "OciRepository": {
+        "name": "repository",
+        "in": "path",
+        "required": true,
+        "description": "The configured repository, including namespace",
+        "schema": {
+          "type": "string"
+        }
+      },
+      "OciManifestReference": {
+        "name": "reference",
+        "in": "path",
+        "required": true,
+        "description": "SHA-256 digest or hub-<release-id> tag",
+        "schema": {
+          "type": "string"
+        }
+      },
+      "OciBlobDigest": {
+        "name": "digest",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        }
+      },
       "ExpireTypeQuery": {
         "name": "type",
         "in": "query",
@@ -10670,6 +11017,20 @@
       }
     },
     "headers": {
+      "OciDigest": {
+        "description": "SHA-256 of the complete manifest or blob",
+        "schema": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        }
+      },
+      "OciContentLength": {
+        "description": "Size in bytes",
+        "schema": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
       "KeeperOperationId": {
         "description": "UUID assigned by Keeper to the decoded operation.",
         "schema": {
@@ -10728,6 +11089,37 @@
       }
     },
     "responses": {
+      "OciUnauthorized": {
+        "description": "Missing or invalid pull credentials",
+        "headers": {
+          "WWW-Authenticate": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "OciMetadata": {
+        "description": "Manifest or blob metadata",
+        "headers": {
+          "Docker-Content-Digest": {
+            "$ref": "#/components/headers/OciDigest"
+          },
+          "Content-Length": {
+            "$ref": "#/components/headers/OciContentLength"
+          }
+        }
+      },
+      "OciError": {
+        "description": "OCI request rejected",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/OciError"
+            }
+          }
+        }
+      },
       "Error": {
         "description": "Request rejected, native Keeper error, or infrastructure failure. A proxy/server failure can have an empty body.",
         "headers": {
@@ -10796,6 +11188,11 @@
       }
     },
     "securitySchemes": {
+      "OciPullAuth": {
+        "type": "http",
+        "scheme": "basic",
+        "description": "Service credentials for OCI reads"
+      },
       "BearerAuth": {
         "type": "http",
         "scheme": "bearer",
