@@ -402,7 +402,8 @@ The keeper then rejects every internal entrypoint from peer 3 or 4 with `ACCESS_
 before the handler runs. Examples include signing and DKG initialization, trusted-dealer import,
 destroy preparation, consistency mutations, approver registry changes, recovery, mandate issuance
 and ECIES decryption. Peers 3 and 4 still take part in operations started by an allowed peer:
-protocol rounds, commits and the ECC recovery mask exchange are accepted from them as before.
+protocol rounds, commits, the ECC recovery mask exchange and the promotion target's read of the
+source keeper's promotion state are accepted from them as before.
 
 The setting applies only to the keeper that has it. Combine it with the threshold. For example, in a
 3-of-4 cluster where keepers 1 and 2 forbid initiation from 3 and 4, every operation needs keeper 1

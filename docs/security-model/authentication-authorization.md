@@ -324,7 +324,8 @@ marker-bound commit or cancellation calls use peer authentication and stored sta
 A keeper also rejects these entrypoints from a peer configured with
 `keeper.peers[].can-initiate = false`, after verifying that peer's request signature and before
 authenticating the forwarded actor. Routes that any session participant sends to another, such as
-the ECC recovery mask exchange, stay open to that peer. See
+the ECC recovery mask exchange and a promotion target's read of the source promotion state, stay
+open to that peer. See
 [Peer initiation](../deployment/configuration.md#peer-initiation).
 
 On first contact, a peer proves its integrity key with the shared bootstrap token. After that, the integrity key is pinned for the lifetime of the process. If `keeper.peers[].tls-spki-sha256` is configured, TKeeper first verifies that the mTLS client certificate matches the claimed peer id. This removes network-first bootstrap enrollment from the trust decision.
