@@ -51,3 +51,6 @@ bin/
 ### Local Vale configuration ###
 /.vale.ini
 /styles/
+
+### Local reports ###
+/reports/
