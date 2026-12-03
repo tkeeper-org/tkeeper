@@ -64,6 +64,7 @@ auth {
 
 Tokens must contain:
 
+- `kid` in the protected header
 - `sub`
 - `exp`
 - the audience claim, `aud` by default
@@ -74,6 +75,12 @@ The audience claim may be a value or an array. TKeeper checks that it equals or 
 `auth.jwt.audience`.
 
 `nbf` is optional. When present, TKeeper rejects the token before that time.
+
+TKeeper accepts RSA, RSA-PSS, ECDSA, and ML-DSA-44, ML-DSA-65, and ML-DSA-87 signatures.
+The issuer publishes ML-DSA verification keys as public `AKP` keys in its JWKS.
+Set `post-quantum-only = true` in the issuer configuration to require ML-DSA.
+Use the same setting on every peer. Existing key bindings for that issuer remain valid
+only while the signing key is present and allowed by its algorithm policy.
 
 ### Claims
 

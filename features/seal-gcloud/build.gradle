@@ -26,6 +26,7 @@ configurations.matching { it.name in ['runtimeClasspath', 'runtimeElements'] }.c
 
 dependencies {
     testImplementation 'org.jetbrains.kotlin:kotlin-test'
+    testImplementation 'com.nimbusds:nimbus-jose-jwt:10.2'
     testImplementation(project(':'))
     testImplementation testFixtures(project(':'))
     compileOnly(project(':'))

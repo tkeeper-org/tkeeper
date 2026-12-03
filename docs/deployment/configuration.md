@@ -436,7 +436,13 @@ When `issuer` is configured, it must match the token `iss` claim. Configure it i
 `audience` must be present in the token audience claim, `aud` by default. Tokens must contain
 `exp`. `nbf` is honored when present.
 
-`clock-skew` defaults to `15s` and must not be negative.
+`clock-skew` defaults to `15s` and accepts values from `0s` to `30s`. This tolerance
+applies before `nbf` and after `exp`.
+
+`post-quantum-only` defaults to `false`. Set it to `true` in `auth.jwt` or in an
+individual `auth.jwt.issuers` entry to accept only ML-DSA signatures from that issuer.
+JWTs are limited to 16,384 characters. JWKS files and HTTPS responses are limited to
+one MiB and 128 keys.
 
 Optional claim settings live in `auth.jwt.claims`:
 

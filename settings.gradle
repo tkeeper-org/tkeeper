@@ -8,6 +8,7 @@ include 'build-tools:helidon-codegen'
 
 include 'integration-tests'
 include 'sdk'
+include 'libs:qjwt'
 include 'integration-tests:functional'
 include 'integration-tests:performance'
 include 'features:seal-aws'

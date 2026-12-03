@@ -363,6 +363,7 @@ dependencies {
 
     testImplementation 'org.jetbrains.kotlin:kotlin-test'
     testImplementation 'org.junit.jupiter:junit-jupiter:5.14.3'
+    testImplementation 'com.nimbusds:nimbus-jose-jwt:10.2'
     testImplementation project(':platform-ecc')
     testImplementation project(':sdk')
     testFixturesImplementation 'com.upokecenter:cbor'
@@ -396,8 +397,7 @@ dependencies {
     api project(':edict:authority-oci')
     api project(':edict:oras')
 
-    api 'com.nimbusds:nimbus-jose-jwt:10.2'
-
+    implementation project(':libs:qjwt')
     implementation 'com.github.ben-manes.caffeine:caffeine:3.2.0'
     implementation 'com.yubico:webauthn-server-core:2.10.1'
     implementation 'com.upokecenter:cbor'
@@ -586,6 +586,7 @@ tasks.named('jar') {
 tasks.named('build') {
     dependsOn tasks.named('shadowJar')
     dependsOn ':sdk:test'
+    dependsOn ':libs:qjwt:check'
     dependsOn enabledFeatureModules.keySet().collect { ":$it:test" }
     dependsOn enabledExplicitFeatureModules.keySet().collect { ":$it:test" }
     dependsOn enabledRecoveryPlatformModules.collect { ":$it:test" }
@@ -1023,6 +1024,7 @@ def releaseChecksBeforeContainers = [
         tasks.named('releaseScriptTest'),
         ':build-tools:helidon-codegen:test',
         ':sdk:test',
+        ':libs:qjwt:check',
         ':integration-tests:test',
         featureModules.keySet().collect { ":$it:test" },
         explicitFeatureModules.keySet().collect { ":$it:test" },
