@@ -89,7 +89,7 @@ A targeted jar contains native libraries for the selected OS/CPU. Java classes a
 features stay the same. Keeper checks the bundled native libraries during packaging
 and verifies their integrity before loading them at startup.
 
-Every target bundles GMP, libsodium, secp256k1 and RocksDB. Keeper loads only these
+Every target bundles GMP, libsodium, secp256k1, and RocksDB. Keeper loads only these
 bundled libraries and never falls back to system copies on `java.library.path`. If a
 bundled library is missing, changed, unreadable, or unloadable, startup fails.
 Unexpected native resources also stop startup. On an OS/CPU without bundled libraries,

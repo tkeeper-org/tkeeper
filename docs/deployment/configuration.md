@@ -346,11 +346,10 @@ keeper.client {
 `keeper.client.private-key-password` is optional. `certificate-chain-path` and
 `private-key-path` must be set together and cannot be combined with `key-store-path`. With
 `refresh-every`, both identities are reread at that interval. A broken or mismatched pair is
-logged and the last valid identity stays in use. Renew a certificate with the same key so its
-pin stays valid.
+logged and the last valid identity stays in use. Renew a certificate with the same key to keep
+its pin.
 
-If a trust store is also configured, TKeeper keeps validating the chain against it in addition
-to the pin.
+If a trust store is also configured, TKeeper checks the chain against it as well as the pin.
 
 mTLS restricts internal API access and protects forwarded actor credentials from network interception. With SPKI pins configured, it also binds the claimed peer id to its certificate. TKeeper still verifies signatures over peer requests because TLS does not bind protocol messages to TKeeper sessions.
 
@@ -358,8 +357,8 @@ Outside dev mode, protected peer protocol routes reject plaintext even if reques
 
 ## Outbound trust
 
-Keeper makes outbound HTTPS calls to fetch the JWKS, to pull OCI authorities and to reach a
-policy decision point. These calls trust the system CAs. To also trust a private CA, list
+Keeper makes outbound HTTPS calls for the JWKS, OCI authority pulls, and the policy decision
+point. These calls trust the system CAs. To also trust a private CA, list
 PEM bundles under `keeper.trust`:
 
 ```hocon
@@ -374,12 +373,12 @@ keeper.trust {
 | `ca-files` | `[]` | PEM files with one or more `CERTIFICATE` blocks |
 | `refresh-every` | `1m` | how often the files are checked for changes; must be positive |
 
-The listed certificates are added to the system CAs. They never replace them. The same trust
-applies to the JWKS fetch, the ORAS client and the PDP client. Peer TLS does not use it.
+The listed certificates are added to the system CAs and never replace them. The JWKS fetch,
+the ORAS client, and the PDP client use this trust, while peer TLS does not.
 
-Keeper rereads the files at `refresh-every` and applies a change without a restart, so a CA
-can be rotated while the keeper stays unsealed. Add the new CA next to the old one, wait for
-the change to be applied, then remove the old CA. A missing, empty or malformed file fails
+Keeper rereads the files at `refresh-every` and applies a change while it runs. A CA rotation
+runs on the live keeper. Add the new CA next to the old one, wait for the change to be
+applied, then remove the old CA. A missing, empty, or malformed file fails
 startup. During a reload it is logged and the last valid trust stays in use.
 
 Without `ca-files`, these clients use the JVM default trust, which `KEEPER_JAVA_TRUST_STORE`
@@ -398,14 +397,12 @@ keeper.peers = [
 ]
 ```
 
-The keeper then rejects every internal entrypoint from peer 3 or 4 with `ACCESS_DENIED`
-before the handler runs. Examples include signing and DKG initialization, trusted-dealer import,
-destroy preparation, consistency mutations, approver registry changes, recovery, mandate issuance
-and ECIES decryption. Peers 3 and 4 still take part in operations started by an allowed peer:
-protocol rounds, commits, the ECC recovery mask exchange and the promotion target's read of the
-source keeper's promotion state are accepted from them as before.
+The keeper then rejects every request from peer 3 or 4 that starts an operation, with
+`ACCESS_DENIED`. This covers signing, key generation and import, key destruction, approver
+registry changes, recovery, mandate issuance, and decryption. Peers 3 and 4 still take part in
+operations that an allowed peer starts.
 
-The setting applies only to the keeper that has it. Combine it with the threshold. For example, in a
+The setting applies only to the keeper that has it. Combine it with the threshold. In a
 3-of-4 cluster where keepers 1 and 2 forbid initiation from 3 and 4, every operation needs keeper 1
 or 2, so only keeper 1 or 2 can start one. Peers 3 and 4 cannot start an operation, even together.
 
@@ -514,7 +511,7 @@ auth {
 }
 ```
 
-Each entry takes the same fields as the single `auth.jwt` block, and two more:
+Each entry takes the same fields as a plain `auth.jwt` block, and two more:
 
 | Field | Default | Rule |
 | --- | --- | --- |
@@ -533,8 +530,8 @@ Rules for the list:
 Keeper picks the entry whose `issuer` equals the token's `iss` claim and checks the signature
 only with that entry's JWKS. A token with an unknown or missing `iss` is rejected.
 
-The single `auth.jwt` block stays valid and works as before. It also accepts
-`subject-prefix` and `claims.permissions.limit`.
+A plain `auth.jwt` block without `issuers` also accepts `subject-prefix` and
+`claims.permissions.limit`.
 
 See [Several issuers](../security-model/authentication-authorization.md#several-issuers) for
 how subjects and limits are enforced.

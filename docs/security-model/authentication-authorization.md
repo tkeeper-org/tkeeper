@@ -181,14 +181,13 @@ with the value `tkeeper.key.cold-*.sign`.
 
 ### Several issuers
 
-`auth.jwt.issuers` accepts tokens from several identity providers, for example a partner's
+`auth.jwt.issuers` accepts tokens from several identity providers, such as a partner's
 corporate SSO or the platform tokens of AI agents (Kubernetes service accounts, cloud workload
 identity, GitHub Actions). See
 [Several issuers](../deployment/configuration.md#several-issuers) for the configuration.
 
-TKeeper reads `iss` from the token, picks the entry with that `issuer`, and checks the signature
-and every claim rule with that entry's JWKS and settings only. It never tries the keys of
-another entry. A token with an unknown or missing `iss` is rejected with `Invalid issuer`.
+TKeeper uses the entry whose `issuer` equals the token's `iss`. The signature and every claim
+rule are checked with that entry's JWKS and settings only, never with another entry's keys. A token with an unknown or missing `iss` is rejected with `Invalid issuer`.
 
 #### Subjects
 
@@ -203,7 +202,7 @@ another provider is a different identity. The subject is what TKeeper records an
 - `GET /v1/keeper/control/me`.
 
 One entry may omit the prefix and keeps `sub` unchanged. Add new issuers with a prefix and
-leave the existing one without, so stored subjects stay valid. A token from the entry
+leave the existing one without, so existing subjects do not change. A token from the entry
 without a prefix is rejected with `Invalid subject` when its `sub` starts with another
 entry's prefix, so it cannot impersonate a prefixed identity. Prefixes cannot equal or
 start one another for the same reason.
@@ -221,7 +220,7 @@ same patterns as permissions, including `-` for exclusions:
 claims.permissions.limit = ["tkeeper.key.agent-*.sign", "-tkeeper.key.agent-treasury.sign"]
 ```
 
-Use it so that a partner or agent identity provider cannot grant administrative permissions,
+Use it so that the identity provider of a partner or an agent cannot grant administrative permissions,
 whatever it puts into its tokens. Every peer validates forwarded tokens with its own
 configuration and applies its own limit, so use the same `auth.jwt` configuration on all peers.
 `GET /v1/keeper/control/me` returns the limit as `limit` next to `permissions`.
@@ -323,9 +322,8 @@ marker-bound commit or cancellation calls use peer authentication and stored sta
 
 A keeper also rejects these entrypoints from a peer configured with
 `keeper.peers[].can-initiate = false`, after verifying that peer's request signature and before
-authenticating the forwarded actor. Routes that any session participant sends to another, such as
-the ECC recovery mask exchange and a promotion target's read of the source promotion state, stay
-open to that peer. See
+authenticating the forwarded actor. Requests that a peer sends while taking part in an
+operation that another peer started are still accepted from it. See
 [Peer initiation](../deployment/configuration.md#peer-initiation).
 
 On first contact, a peer proves its integrity key with the shared bootstrap token. After that, the integrity key is pinned for the lifetime of the process. If `keeper.peers[].tls-spki-sha256` is configured, TKeeper first verifies that the mTLS client certificate matches the claimed peer id. This removes network-first bootstrap enrollment from the trust decision.

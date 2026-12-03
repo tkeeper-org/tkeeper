@@ -182,8 +182,8 @@ See [Security Assurance](../docs/security-model/security-assurance.md) for the s
 Both test jars retain every bundled native variant regardless of `target`.
 
 Both test-image builds use Docker's selected platform. Every supported platform,
-including `linux/arm64`, loads the GMP, libsodium and libsecp256k1 builds bundled in
-the jar. Keeper never loads system copies; a missing, changed or unloadable bundled
+including `linux/arm64`, loads the GMP, libsodium, and libsecp256k1 builds bundled in
+the jar. Keeper never loads system copies. A missing, changed, or unloadable bundled
 library stops startup. `NativeLibraryStartupTests` checks that a library placed on
 `java.library.path` is ignored.
 

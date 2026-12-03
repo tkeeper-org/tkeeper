@@ -123,7 +123,7 @@ Build to native execution:
 
 The build selects native resources for the artifact profile and OS/CPU target. Their SHA-256 digests are compiled into the bootstrap and checked against the final JAR. Startup extracts those resources into fresh temporary directories, then verifies their hashes before loading them. Startup cannot substitute an unchecked system library for an expected bundled library.
 
-There is no system fallback. Every supported OS/CPU target bundles its crypto natives; a platform without them fails at startup. Resource, extraction, verification, and native linking errors are fatal.
+There is no system fallback. Every supported OS/CPU target bundles its crypto natives. A platform without them fails at startup. Resource, extraction, verification, and native linking errors are fatal.
 
 ## Threats
 
