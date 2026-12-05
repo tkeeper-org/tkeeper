@@ -33,7 +33,7 @@ Required permission:
 tkeeper.storage.write
 ```
 
-The imported key uses the same signing, verification, authority, and policy controls as a key created in TKeeper.
+The imported key uses the same signing, verification, authority, and policy controls as a key created in TKeeper. Each member verifies its ECC or ML-DSA share against the dealer's commitments before storing it. An ML-DSA share without commitments is rejected.
 
 Response:
 

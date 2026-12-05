@@ -63,7 +63,7 @@ cannot authorize preparation or registry endpoints. Execute the completed operat
 mandate credential. Failed approval checks leave it available for a corrected submission; the
 mandate's lifetime and attempt rules still apply. See [WebAuthn approvals](../../docs/security-model/four-eye-control.md#webauthn-approvals).
 
-The mandate also binds its actor, coordinator, execution nonce, lifetime, and attempt budget. DKG mandates bind one target generation. Issuance requires consistent DKG state without a pending generation. Resolve consistency errors before execution.
+The mandate also binds its actor, coordinator, execution nonce, lifetime, and attempt budget. DKG mandates bind one target generation. Issuance requires consistent DKG state without a pending generation. Resolve consistency errors before execution. Sign mandates bind the key generation that is active at issuance. After a rotation or refresh, issue a new mandate. Destroy mandates specify their generation in the operation body.
 
 ## Lifetime and retries
 

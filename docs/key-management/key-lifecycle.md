@@ -72,6 +72,8 @@ In `threshold` mode, TKeeper coordinates lifecycle changes across peers:
 - ECC `REFRESH` creates new shares for the same public key
 - ML-DSA `REFRESH` copies each peer's existing share and public key into the new generation unchanged. It does not replace shares or refresh cryptographic material
 
+ECC DKG peers verify every received share against its sender's commitments. A refresh contribution must commit to zero, so the public key cannot change. Before any peer stores the new generation, the peers compare a digest of all commitments they received. A mismatch aborts the attempt without storing a generation. A replayed or out-of-order DKG message is rejected and does not end the attempt.
+
 Each peer stores its share, metadata, and public verification data for every generation. Back up the full peer database. Key-share bytes alone are insufficient for restore.
 
 A legacy storage upgrade moves existing generations without changing their key material. Run `REFRESH` to create a signed generation with the same public key, or `ROTATE` to create one with a new key. After conversion, the legacy generation remains available for consistency rollback and inventory but cannot be used for historical processing. Reading storage does not trigger conversion.
