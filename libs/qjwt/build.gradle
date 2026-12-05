@@ -13,6 +13,7 @@ dependencies {
     implementation "org.bouncycastle:bcprov-jdk18on:${rootProject.bouncyCastleVersion}"
     implementation 'com.fasterxml.jackson.core:jackson-databind:2.22.4'
     testImplementation 'org.junit.jupiter:junit-jupiter:5.14.3'
+    testImplementation 'com.code-intelligence:jazzer-junit:0.30.0'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher:1.14.3'
 }
 
@@ -28,4 +29,34 @@ tasks.withType(JavaCompile).configureEach {
 
 test {
     useJUnitPlatform()
+}
+
+tasks.register('fuzzJwtTokens', Test) {
+    group = 'verification'
+    description = 'Runs the coverage-guided Jazzer target for compact JWT verification.'
+    outputs.upToDateWhen { false }
+
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform()
+    filter {
+        includeTestsMatching 'org.exploit.qjwt.fuzz.JwtVerifierFuzzTest'
+    }
+    environment 'JAZZER_FUZZ', '1'
+    systemProperty 'jazzer.max_duration', providers.gradleProperty('keeper.fuzz.duration').getOrElse('30s')
+}
+
+tasks.register('fuzzJwks', Test) {
+    group = 'verification'
+    description = 'Runs the coverage-guided Jazzer target for JWKS parsing.'
+    outputs.upToDateWhen { false }
+
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform()
+    filter {
+        includeTestsMatching 'org.exploit.qjwt.fuzz.JwksParserFuzzTest'
+    }
+    environment 'JAZZER_FUZZ', '1'
+    systemProperty 'jazzer.max_duration', providers.gradleProperty('keeper.fuzz.duration').getOrElse('30s')
 }
