@@ -76,6 +76,12 @@ Use [Troubleshooting](../operations/troubleshooting.md) for operator symptoms.
 
 Run the same release artifact, feature set, and platform set on every peer. Do not assume mixed-version protocol compatibility unless that exact upgrade path has been tested. Upgrade all peers and the SDK together.
 
+On the first unseal of an existing database, v5 verifies every stored record
+before the peer serves requests. The upgrade build must support the algorithms
+that signed that database. A verification failure leaves the database unchanged
+and the peer sealed. Keep a database snapshot and its seal dependencies before
+the upgrade. The first unseal takes longer on large databases.
+
 During a rollout:
 
 - preserve enough healthy, unsealed peers for quorum

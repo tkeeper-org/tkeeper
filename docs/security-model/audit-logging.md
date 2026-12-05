@@ -2,19 +2,14 @@
 
 Audit logs are newline-delimited JSON records.
 
-Each line contains:
+Keeper writes format `5`. Each line contains an `event` and its Base64
+`mac`. The MAC covers the canonical event, including `formatVersion`,
+`peerId`, and `macKeyVersion`. The current suite uses HMAC-SHA-256 with
+HKDF-SHA-256.
 
-- `event`: audit event payload
-- `signature`: signature over the encoded `event`
-
-The audit signature algorithm depends on the platforms in the build:
-
-| Platforms | Audit signature |
-| --- | --- |
-| `ecc`, with or without `pqc` | Ed25519 |
-| `pqc` only | ML-DSA-44 |
-
-The signing key is TKeeper's integrity key. `event.integrityKeyVersion` tells the verifier which integrity public key version to use.
+When present, `event.bodyMac` contains the algorithm and Base64 MAC of the
+original request body. It uses the same internal key version as the event
+MAC.
 
 Example line, formatted for readability:
 
@@ -23,7 +18,8 @@ Example line, formatted for readability:
   "event": {
     "id": "01J9Y3J7F8H4B8N8H5M6Y2K3Q1",
     "peerId": 1,
-    "integrityKeyVersion": 3,
+    "macKeyVersion": 3,
+    "formatVersion": 5,
     "timestamp": 1760000000000,
     "event": "keeper.sign",
     "auth": {
@@ -42,13 +38,9 @@ Example line, formatted for readability:
       "kid": "payments-hot",
       "generation": 2
     },
-    "digest": {
-      "purpose": "audit",
-      "hmacKeyVersion": 4,
-      "bodyHash": {
-        "alg": "HMAC_SHA256",
-        "value64": "3Aq9i3sM1c03eK1d8eAH7Q=="
-      }
+    "bodyMac": {
+      "alg": "HMAC_SHA256",
+      "value64": "xDHEwP/bE1uTGdCP8TQlv/RYk4GQdXJu1ZU1e0TNrEo="
     },
     "outcome": {
       "statusCode": 200
@@ -68,7 +60,7 @@ Example line, formatted for readability:
     "imposters": [],
     "dead": []
   },
-  "signature": "MEUCIQD3n7uN..."
+  "mac": "OVQaePxscXgH0JdiVxJIo/qlnmbANHuidlJqJ3SjGAE="
 }
 ```
 
@@ -86,15 +78,11 @@ can contain either inline keys or pinned refs, so collectors must retain both fo
 
 ## Integrity boundary
 
-The signature detects modification of an individual encoded event when the verifier has the correct integrity public key. It does not by itself prove that the log is complete, correctly ordered, retained, or delivered to every configured sink.
+Verify each line through its originating peer. Retain the peer's sealed key
+store for as long as archived lines must remain verifiable.
 
-For compliance or incident evidence:
-
-- preserve events in an access-controlled external system
-- retain integrity public keys for every referenced version
-- monitor gaps, duplicate ids, and unexpected time ordering at the collector
-- define retention and deletion controls outside TKeeper
-- verify records independently instead of trusting only the producer
+Verification detects changes to individual events. Collectors track gaps,
+duplicates, ordering, delivery, and retention separately.
 
 ## File sink
 
@@ -150,7 +138,19 @@ Timeouts accept HOCON durations. Values without units mean milliseconds and are 
 
 ## Verification
 
-Verify one signed audit line:
+Send the complete line to the originating peer while it is unsealed. Keeper
+selects the verifier from the fields in the line and the event format.
+
+| Line | Format | Key used for verification |
+| --- | --- | --- |
+| `mac` | `event.formatVersion: 5` | Internal integrity key at `event.macKeyVersion`. |
+| `signature` | No `formatVersion` | Historical identity public key at `event.integrityKeyVersion`. |
+
+Identity signatures require support for the original signature algorithm.
+An unsupported format version returns `valid: false`. A batch can mix
+current and archived lines.
+
+Verify one audit line:
 
 ```http
 POST /v1/keeper/audit/verify
@@ -163,21 +163,12 @@ Body:
   "event": {
     "id": "01J9Y3J7F8H4B8N8H5M6Y2K3Q1",
     "peerId": 1,
-    "integrityKeyVersion": 3,
+    "macKeyVersion": 3,
+    "formatVersion": 5,
     "timestamp": 1760000000000,
-    "event": "keeper.sign",
-    "auth": null,
-    "context": null,
-    "request": null,
-    "crypto": null,
-    "digest": null,
-    "outcome": null,
-    "approvers": null,
-    "policy": null,
-    "imposters": null,
-    "dead": null
+    "event": "keeper.sign"
   },
-  "signature": "..."
+  "mac": "..."
 }
 ```
 
@@ -202,21 +193,12 @@ Body:
       "event": {
         "id": "01J9Y3J7F8H4B8N8H5M6Y2K3Q1",
         "peerId": 1,
-        "integrityKeyVersion": 3,
+        "macKeyVersion": 3,
+        "formatVersion": 5,
         "timestamp": 1760000000000,
-        "event": "keeper.sign",
-        "auth": null,
-        "context": null,
-        "request": null,
-        "crypto": null,
-        "digest": null,
-        "outcome": null,
-        "approvers": null,
-        "policy": null,
-        "imposters": null,
-        "dead": null
+        "event": "keeper.sign"
       },
-      "signature": "..."
+      "mac": "..."
     }
   ]
 }
@@ -238,7 +220,9 @@ Required permission:
 tkeeper.audit.log.verify
 ```
 
-Rotate the integrity key:
+## Integrity key rotation
+
+Rotate the peer's identity and internal integrity keys:
 
 ```http
 POST /v1/keeper/integrity/rotate
@@ -250,12 +234,17 @@ Required permission:
 tkeeper.integrity.rotate
 ```
 
-Restart every peer after rotating an integrity key so peers trust the new key. Until restart,
+One storage transaction rotates both keys. If either write fails, neither key changes.
+
+New audit events and stored records use the new internal integrity key. Existing records and
+events keep the key version they were written with. Keeper keeps every internal integrity key
+version to verify them.
+
+Rotation keeps historical identity public keys for legacy audit verification
+and removes their private keys.
+
+Restart every peer after rotation so peers trust the new identity key. Until restart,
 peers that trusted the earlier key reject responses signed with its replacement.
-
-Rotation keeps historical public keys for log verification and removes the corresponding historical private keys. Replaying only the current-version pointer fails closed when it no longer matches the stored history. A coordinated same-location replay of the pointer and its matching records can still pass local verification, as can a complete database rollback. Detecting that class of rollback requires an independently protected monotonic checkpoint or external audit anchor.
-
-During a legacy storage upgrade, TKeeper migrates audit-HMAC records during unseal. The node remains unready if record validation fails.
 
 Peers expose their current integrity public key on the internal API:
 
@@ -285,4 +274,5 @@ If at least one sink is alive, operations continue. If no sink is available, pro
 
 ### Verification fails
 
-Check the exact event encoding, the signature algorithm for the build, and the public key version in `event.integrityKeyVersion`.
+Send the full line from the sink to the peer in `event.peerId`. Check that the
+peer is unsealed and retains the key version for that format.

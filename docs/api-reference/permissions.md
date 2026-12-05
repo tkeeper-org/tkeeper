@@ -49,7 +49,7 @@ tkeeper.key.*.sign
 | `tkeeper.recover` | run share-recovery protocols |
 | `tkeeper.expired.view` | view key expiration dates |
 | `tkeeper.compliance.inventory` | read asset inventory |
-| `tkeeper.integrity.rotate` | rotate the key used to sign audit events |
+| `tkeeper.integrity.rotate` | rotate the identity and internal integrity keys |
 | `tkeeper.audit.log.verify` | verify signed audit log lines |
 | `tkeeper.emulate` | evaluate an authority policy without executing its command |
 | `tkeeper.control.system` | read control-plane system state |

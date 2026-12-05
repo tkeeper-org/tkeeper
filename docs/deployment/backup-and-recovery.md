@@ -12,13 +12,13 @@ The recovery plan must account for:
 | Runtime configuration | peer id, cluster topology, TLS, auth, selected features, platforms, and seal provider |
 | Seal dependency | Shamir shares, HSM key, or cloud KMS key and its authorization path |
 | TLS and trust material | public/internal API identity and peer connectivity |
-| Audit integrity public keys | verification of retained audit events across integrity-key versions |
+| Internal integrity keys in the peer database | verification of stored records and retained v5 audit events across key versions |
 | Authority artifacts | exact digest-pinned policy and intent documents referenced by identities |
 | Approvers registry | credential versions, metadata revisions, and enrollment state |
 
 Back up each peer independently. Do not collect enough peer databases, unseal shares, or seal credentials into one backup account or location to defeat the threshold and seal boundaries.
 
-Full peer database snapshots include that peer's Approvers registry, integrity keys,
+Full peer database snapshots include that peer's Approvers registry, identity and internal integrity keys,
 WebAuthn enrollment sessions, and pending registry changes.
 Registration and metadata changes require every current member before API success. Surviving
 members can finish delivery of a complete confirmation after writer failure. Partially confirmed

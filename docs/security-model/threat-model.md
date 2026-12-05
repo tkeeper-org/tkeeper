@@ -54,7 +54,7 @@ Authorities are part of the signing boundary. A key either uses `arbitrary` for 
 
 Concrete authorities use digest-pinned OCI references. A tag is mutable and does not identify a fixed policy artifact.
 
-Audit events are signed with the integrity key. When audit is enabled, at least one configured sink must accept the event.
+An internal integrity key authenticates audit events. When audit is enabled, at least one configured sink must accept the event.
 
 ## Assets
 
@@ -100,11 +100,11 @@ TKeeper can run on premises in a trusted execution environment (TEE), including 
 
 Keeper storage:
 
-Stored key material uses authenticated encryption. Signed records bind their payload to a column family and record ID. Encrypted integrity private keys and audit HMAC keys bind to their exact record IDs. These bindings protect records against relocation.
+Stored key material uses authenticated encryption. A MAC binds each protected record to its column family and record ID. Encryption binds identity and internal integrity keys to their own record IDs.
 
-Keeper validates existing state before committing a storage migration. Operations remain unavailable during migration. If validation fails, the peer remains sealed, including during auto-unseal. Refresh or rotation writes a signed generation that binds the key material to its storage location. [Local storage tampering](#t-9-local-storage-read-or-tamper)
+Fresh initialization uses v5 storage. On the first unseal after an upgrade, Keeper verifies records from earlier formats and authenticates each of them with a MAC in one transaction. Refresh or rotation writes a generation with a MAC that covers its storage location. [Local storage tampering](#t-9-local-storage-read-or-tamper)
 
-The signed initialization envelope binds the peer id and quorum tuple after unseal. Integrity and HMAC version pointers are checked against the latest stored version. Integrity-key rotation retains historical public keys but removes historical private keys.
+The initialization MAC covers the peer ID and quorum tuple. Keeper checks both key version pointers against their stored histories. Identity key rotation retains historical public keys and removes historical private keys.
 
 Browser to control-plane client:
 
@@ -271,16 +271,14 @@ Mitigation:
 
 - Key shares are encrypted at rest.
 - The DEK is wrapped by seal material.
-- Signed records protect integrity-sensitive state.
+- A MAC protects integrity-sensitive records.
 - A sealed keeper refuses protected operations.
 
 Residual risk:
 
 A host memory dump can expose runtime secrets on an unsealed peer running outside a TEE. In a confidential VM, host dumps cannot read the peer's private memory. Dumps taken inside the guest and plaintext data exported outside the TEE can still expose secrets. [Deployment trust boundary](#trust-boundaries)
 
-Signatures detect altered or relocated records, but they cannot by themselves detect a coherent same-location replay of an older record set. This includes replaying a key head with its matching key and metadata records, or rolling back the complete database.
-
-For stored generations without a location-bound signature, Keeper can authenticate the ciphertext and verify signed metadata independently. Those checks cannot detect prior substitution of a different valid ciphertext under the same DEK. Migration preserves that limitation. Refresh or rotation writes a signed generation with the location binding.
+A change to the contents or location of an authenticated record invalidates its MAC. A coherent replay of an older record set at the same location can still pass verification, including a complete database rollback.
 
 Keeper can read platform side-state and destroy markers whose stored format lacks an identity binding. Moving such a record can make the key unavailable when a consistency check fails.
 
@@ -311,8 +309,8 @@ An attacker edits audit logs or makes sinks unavailable.
 
 Mitigation:
 
-- Audit events are signed with the integrity key, using Ed25519 when `ecc` is included, or ML-DSA-44 in a PQC-only build.
-- Verification uses the integrity public key version recorded in the event.
+- The originating peer uses HMAC-SHA-256 with HKDF-SHA-256 to authenticate each audit event.
+- Verification uses the internal integrity key version recorded in the event.
 - If audit is enabled, protected operations require at least one available sink.
 - If all configured sinks fail or time out while writing, the operation fails.
 
