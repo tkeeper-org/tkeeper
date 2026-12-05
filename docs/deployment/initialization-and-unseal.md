@@ -140,13 +140,22 @@ Response:
 
 `shares64[i]` is the base64-encoded binary OpenPGP message for `pgp[i]`. `pgpFingerprints[i]` is the fingerprint of that key's primary key. The response contains no plain shares.
 
-The custodian decrypts the share and submits the result to `POST /v1/keeper/system/unseal`:
+The custodian decrypts the share and submits the result to `POST /v1/keeper/system/unseal`.
+For shares encrypted to classical keys, decrypt with GnuPG.
 
 ```bash
 echo '<share from shares64>' | base64 -d | gpg --decrypt
 ```
 
-TKeeper uses the encryption format the key announces. Keys that announce AEAD support, such as keys created by GnuPG 2.3 or later, receive an AEAD (OCB) message. Other keys receive a SEIPD v1 message that GnuPG 2.2 can decrypt.
+For classical OpenPGP keys, TKeeper uses the encryption format the key announces. Keys that announce AEAD support, such as keys created by GnuPG 2.3 or later, receive an AEAD (OCB) message. Other keys receive a SEIPD v1 message that GnuPG 2.2 can decrypt.
+
+TKeeper accepts OpenPGP certificates with `ML-KEM-768 + X25519` (v4 or v6) or `ML-KEM-1024 + X448` (v6) encryption subkeys. When a certificate includes a hybrid subkey, TKeeper encrypts the share only to its usable hybrid subkeys and rejects the certificate if none are usable. One `pgp` list can mix classical and hybrid certificates. [RFC 9980](https://www.rfc-editor.org/rfc/rfc9980.html)
+
+For hybrid shares, use an OpenPGP tool with RFC 9980 support, such as Sequoia SOP. Pass the custodian's secret key file to `sqop decrypt`.
+
+```bash
+printf '%s' '<share from shares64>' | base64 -d | sqop decrypt '/path/to/secret-key.asc'
+```
 
 Without `pgp`, init returns plain shares as before and omits `pgpFingerprints`. Auto-unseal providers reject `pgp` with `SEAL_INIT_OPTIONS_NOT_SUPPORTED`.
 
@@ -197,6 +206,7 @@ Init rejected the `pgp` list. `details` names the entry, such as `pgp[1]`, and t
 - a key repeats
 - an entry is not exactly one OpenPGP public key
 - the key has no usable encryption subkey because it is expired, revoked, sign-only or too weak
+- the certificate contains a hybrid subkey but has no usable ML-KEM encryption subkey
 
 ### `SEAL_INIT_OPTIONS_NOT_SUPPORTED`
 
