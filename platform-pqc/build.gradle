@@ -20,7 +20,7 @@ dependencies {
     testImplementation(project(':'))
     implementation enforcedPlatform(rootProject.anvilBom)
     implementation 'org.exploit.anvil:t-mldsa'
-    implementation 'org.bouncycastle:bcprov-jdk18on:1.85.2'
+    implementation "org.bouncycastle:bcprov-jdk18on:${rootProject.bouncyCastleVersion}"
     compileOnly(project(':'))
 
     kapt project(':build-tools:helidon-codegen')

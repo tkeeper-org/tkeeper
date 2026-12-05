@@ -10,7 +10,7 @@ repositories {
 }
 
 dependencies {
-    implementation 'org.bouncycastle:bcprov-jdk18on:1.85.2'
+    implementation "org.bouncycastle:bcprov-jdk18on:${rootProject.bouncyCastleVersion}"
     implementation 'com.fasterxml.jackson.core:jackson-databind:2.22.4'
     testImplementation 'org.junit.jupiter:junit-jupiter:5.14.3'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher:1.14.3'
