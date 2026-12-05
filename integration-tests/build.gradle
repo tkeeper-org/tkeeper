@@ -27,6 +27,7 @@ dependencies {
     testFixturesApi 'org.testcontainers:junit-jupiter:1.21.4'
     testFixturesApi(project(":sdk"))
     testFixturesApi(testFixtures(project(':')))
+    testFixturesImplementation "org.bouncycastle:bctls-jdk18on:${rootProject.bouncyCastleVersion}"
 
     testFixturesApi('org.bitcoinj:bitcoinj-core:0.17.1') {
         exclude group: 'com.google.protobuf', module: 'protobuf-javalite'
