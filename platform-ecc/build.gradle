@@ -42,7 +42,20 @@ kotlin {
 }
 
 test {
-    useJUnitPlatform()
+    useJUnitPlatform {
+        excludeTags 'secret-timing'
+    }
+}
+
+tasks.register('secretTimingTest', Test) {
+    group = 'verification'
+    description = 'Checks the timing distributions of fixed and random secret scalars on this host.'
+    outputs.upToDateWhen { false }
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform {
+        includeTags 'secret-timing'
+    }
 }
 
 tasks.register('fuzzSecurityParsers', Test) {
