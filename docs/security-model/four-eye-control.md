@@ -116,7 +116,7 @@ The coordinator peer id in `approvals.keeperId` must match the peer coordinating
 
 ## WebAuthn approvals
 
-A key-policy entry with `webAuthn` accepts WebAuthn assertions only. An entry without it accepts ordinary signatures only, even when the same P-256 public key produces a valid WebAuthn assertion. No automatic fallback or method substitution is allowed.
+A key-policy entry with `webAuthn` accepts WebAuthn assertions only. An entry without it accepts ordinary signatures only, even when the same public key produces a valid WebAuthn assertion. No automatic fallback or method substitution is allowed.
 
 ```json
 {
@@ -134,7 +134,7 @@ A key-policy entry with `webAuthn` accepts WebAuthn assertions only. An entry wi
 
 Use the complete ref returned by the [Approvers registration API](../api-reference/approvers.md#register-webauthn-from-a-hub) in a key or authority policy. Existing inline WebAuthn key policies remain supported. Import their public key, credential id, user handle, and backup eligibility from a trusted registration flow. Changing pinned parameters on an existing key requires REFRESH/ROTATE approved under its current policy. Duplicate public keys are rejected across both methods and both representations. Duplicate `(rpId, credentialId)` pairs are also rejected.
 
-The initial WebAuthn algorithm is ES256/P-256. User presence and user verification are mandatory. Origins match exactly, including port, and must use HTTPS. Explicitly configured HTTP localhost origins are allowed for development. Subdomain matching, iframe/cross-origin ceremonies, and AppID compatibility are turned off. [Yubico server verification](https://developers.yubico.com/java-webauthn-server/) verifies WebAuthn assertions.
+WebAuthn supports ES256/P-256 on the ECC platform and ML-DSA-44, ML-DSA-65, and ML-DSA-87 on the PQC platform. Existing ES256 credentials can continue to approve operations. User presence and user verification are mandatory. Origins match exactly, including port, and must use HTTPS. Explicitly configured HTTP localhost origins are allowed for development. Subdomain matching, iframe/cross-origin ceremonies, and AppID compatibility are turned off. [Yubico server verification](https://developers.yubico.com/java-webauthn-server/) verifies WebAuthn assertions.
 
 `clientDataJSON` must contain UTF-8 JSON. A leading UTF-8 BOM is accepted. Duplicate object fields, trailing JSON values, invalid encodings, and oversized assertion fields are rejected before assertion signature verification. Both JSON and internal MessagePack reject null entries in proof lists.
 

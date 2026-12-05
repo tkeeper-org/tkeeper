@@ -2,7 +2,7 @@
 
 Approvers is part of the TKeeper core. Every peer stores immutable credential versions in its
 own database. The API registers `SIGNATURE` credentials with installed signature providers
-(including PQC where installed) and `WEBAUTHN` credentials through a verified ES256 ceremony.
+(including PQC where installed) and `WEBAUTHN` credentials through a verified ES256 or ML-DSA ceremony.
 Send requests to an initialized peer after unsealing it. Non-coordinators accept registry requests too.
 
 | Operation | Permission |
@@ -121,7 +121,7 @@ keeper.webauthn {
 }
 ```
 
-Registration is turned off by default and requires the P256 platform. HTTPS origins must be exact
+Registration is turned off by default and requires an ECC or PQC platform. HTTPS origins must be exact
 origins under the RP ID: no wildcard, path, credentials, query, or fragment. Explicit HTTP localhost
 configuration is allowed for development. Origins are pinned in sorted order in each descriptor.
 
@@ -130,8 +130,10 @@ Send `{"id":"alice","metadata":{"team":"treasury"}}` to the options endpoint. It
 are unpadded Base64url. Convert `challenge`, `user.id`, and `excludeCredentials` ids to browser buffers
 before `navigator.credentials.create({publicKey})`, or use the browser's JSON options parser.
 Creation options contain a fresh 32-byte `challenge` and a random user handle.
-The server requests ES256 with required user verification. Known credentials for this
-id/RP appear in `excludeCredentials`.
+The server offers ES256 on ECC builds and ML-DSA-44, ML-DSA-65, and ML-DSA-87 on PQC builds.
+When both platforms are installed, the options list the ML-DSA variants ahead of ES256.
+The browser and authenticator must support a common offered algorithm. User verification is
+required. Known credentials for this id/RP appear in `excludeCredentials`.
 The response includes `X-EXPIRES-AT`, the session deadline as a Unix timestamp in
 whole seconds. The JSON `expiresAt` field remains in milliseconds.
 
@@ -178,9 +180,9 @@ confirmed by every member can still be delivered after that deadline. Partial si
 reservations retain locks for their keys, credentials, and metadata until coordinated settlement.
 TTL does not release those locks or permit a conflicting registration.
 
-The WebAuthn descriptor contains version/type, `credentialId`, canonical public ES256 COSE key,
+The WebAuthn descriptor contains version/type, `credentialId`, a canonical public COSE key,
 `rpId`, sorted origins, `userVerification: REQUIRED`, `userHandle` and `backupEligible`. Every field
-enters its digest. `(rpId, credentialId)` is unique. The normalized P256 key shares its owner index
+enters its digest. `(rpId, credentialId)` is unique. The normalized public key shares its owner index
 with SIGNATURE keys, so switching formats cannot acquire another owner's key.
 
 ## Read and filter
