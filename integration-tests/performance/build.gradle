@@ -26,6 +26,8 @@ tasks.named('build') {
 }
 
 test {
+    dependsOn rootProject.tasks.named('dockerBuildProductionTest')
+
     useJUnitPlatform()
 
     outputs.upToDateWhen { false }
