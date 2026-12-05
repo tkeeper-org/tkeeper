@@ -15,8 +15,9 @@ Features that require `ecc`:
 
 - Bitcoin, EVM, Tron, XRP, Solana, and XLM (`digital-assets`)
 - AP2 and MC VI (`agentic-payments`)
-- `x509`
 - `ecies`
+
+`x509` uses ECDSA and Ed25519 issuer keys from this platform.
 
 Build example:
 

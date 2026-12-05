@@ -21,6 +21,8 @@ Build example:
 
 Use `MLDSA` as the signature scheme. Attach authorities and submit commands as described in [Signing](../signing-and-authorities/signing.md). Authority policy and approval requirements also apply to ML-DSA keys.
 
+ML-DSA keys can issue X.509 certificates through the `x509` feature. See [X.509 signature algorithms](../pki/x509.md#signature-algorithms).
+
 ## Threshold protocol
 
 Threshold signing follows the three-round construction in

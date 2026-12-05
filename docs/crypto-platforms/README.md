@@ -13,8 +13,10 @@ Read:
 
 | Need | Platform |
 | --- | --- |
-| EVM, Bitcoin, X.509, ECIES, ECDSA, FROST | `ecc` |
+| EVM, Bitcoin, ECIES, ECDSA, FROST | `ecc` |
 | ML-DSA-44/65/87 identities | `pqc` |
+| X.509 with ECDSA or Ed25519 issuers | `ecc` |
+| X.509 with ML-DSA issuers | `pqc` |
 | Everything | `all` |
 
 A deployable artifact needs at least one platform.

@@ -38,10 +38,9 @@ Some features require a platform:
 | `tron` | `ecc` |
 | `xrp` | `ecc` |
 | `solana` | `ecc` |
-| `x509` | `ecc` |
 | `ecies` | `ecc` |
 
-Include the required platform with each feature. The [full feature matrix](../deployment/build-and-features.md#feature-and-platform-matrix) also lists agentic payments and recovery.
+Include the required platform with each feature. `x509` works with `ecc`, `pqc`, or both. The issuer key's platform must be present. The [full feature matrix](../deployment/build-and-features.md#feature-and-platform-matrix) also lists agentic payments and recovery.
 
 ## Operational note
 
