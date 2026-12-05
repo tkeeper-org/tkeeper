@@ -28,6 +28,7 @@ dependencies {
     testImplementation 'org.jetbrains.kotlin:kotlin-test'
     testImplementation 'org.junit.jupiter:junit-jupiter:5.14.3'
     testImplementation(project(':'))
+    testImplementation(testFixtures(project(':')))
     testRuntimeOnly(project(':platform-ecc'))
     compileOnly(project(':'))
     compileOnly(project(':platform-ecc'))

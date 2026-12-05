@@ -16,6 +16,7 @@ dependencies {
     compileOnly(project(':features:recovery'))
     compileOnly(project(':platform-ecc'))
     testImplementation(project(':'))
+    testImplementation(testFixtures(project(':')))
     testImplementation(project(':features:recovery'))
     testImplementation(project(':platform-ecc'))
     testImplementation 'org.jetbrains.kotlin:kotlin-test'

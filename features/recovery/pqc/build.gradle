@@ -18,6 +18,7 @@ dependencies {
     compileOnly enforcedPlatform(rootProject.anvilBom)
     compileOnly 'org.exploit.anvil:t-mldsa'
     testImplementation(project(':'))
+    testImplementation(testFixtures(project(':')))
     testImplementation(project(':features:recovery'))
     testImplementation(project(':platform-pqc'))
     testImplementation enforcedPlatform(rootProject.anvilBom)

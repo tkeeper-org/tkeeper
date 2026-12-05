@@ -857,9 +857,10 @@ paths:
     post:
       tags: [Integrity]
       operationId: rotateIntegrityKey
-      summary: Rotate audit integrity key
+      summary: Rotate integrity keys
       description: |
-        Rotates this peer's audit and internal-response integrity key.
+        Rotates this peer's identity integrity key and internal integrity key in one storage transaction.
+        Existing records and audit events keep verifying with the key version they were written with.
         Restart every peer after rotation so process-local peer key pins are re-enrolled.
       x-permissions:
         required: [tkeeper.integrity.rotate]
@@ -2843,14 +2844,33 @@ components:
       enum: [ACTIVE, DISABLED, APPLY_EXPIRED, EXPIRED, DESTROYED, UNKNOWN]
 
     SignedLine:
+      oneOf:
+        - $ref: '#/components/schemas/MacAuditLine'
+        - $ref: '#/components/schemas/LegacyAuditLine'
+
+    MacAuditLine:
+      type: object
+      additionalProperties: false
+      required: [event, mac]
+      properties:
+        event:
+          $ref: '#/components/schemas/MacAuditEvent'
+        mac:
+          description: MAC of the canonical event.
+          allOf:
+            - $ref: '#/components/schemas/NonEmptyBase64'
+
+    LegacyAuditLine:
       type: object
       additionalProperties: false
       required: [event, signature]
       properties:
         event:
-          $ref: '#/components/schemas/AuditEvent'
+          $ref: '#/components/schemas/LegacyAuditEvent'
         signature:
-          $ref: '#/components/schemas/NonEmptyBase64'
+          description: Identity signature of an archived event written before format 5.
+          allOf:
+            - $ref: '#/components/schemas/NonEmptyBase64'
 
     Logs:
       type: object
@@ -2865,7 +2885,82 @@ components:
             $ref: '#/components/schemas/SignedLine'
           default: []
 
-    AuditEvent:
+    MacAuditEvent:
+      type: object
+      additionalProperties: false
+      required: [formatVersion, id, peerId, macKeyVersion, timestamp, event]
+      properties:
+        id:
+          type: string
+          minLength: 1
+          maxLength: 255
+        peerId:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 255
+        macKeyVersion:
+          description: Version of the internal integrity key for the event MAC and body MAC.
+          type: integer
+          format: int32
+          minimum: 1
+        formatVersion:
+          type: integer
+          format: int32
+          enum: [5]
+        timestamp:
+          type: integer
+          format: int64
+          minimum: 0
+        event:
+          type: string
+          minLength: 1
+          maxLength: 255
+        auth:
+          allOf:
+            - $ref: '#/components/schemas/Auth'
+          nullable: true
+        context:
+          allOf:
+            - $ref: '#/components/schemas/Ctx'
+          nullable: true
+        request:
+          allOf:
+            - $ref: '#/components/schemas/Http'
+          nullable: true
+        crypto:
+          allOf:
+            - $ref: '#/components/schemas/Crypto'
+          nullable: true
+        bodyMac:
+          description: MAC of the original request body under a separate purpose.
+          allOf:
+            - $ref: '#/components/schemas/Digest'
+        outcome:
+          allOf:
+            - $ref: '#/components/schemas/Outcome'
+          nullable: true
+        approvers:
+          type: array
+          nullable: true
+          items:
+            type: string
+        policy:
+          allOf:
+            - $ref: '#/components/schemas/PolicyEvaluation'
+          nullable: true
+        imposters:
+          type: array
+          nullable: true
+          items:
+            type: string
+        dead:
+          type: array
+          nullable: true
+          items:
+            type: string
+
+    LegacyAuditEvent:
       type: object
       additionalProperties: false
       required: [id, peerId, integrityKeyVersion, timestamp, event]
@@ -2880,6 +2975,7 @@ components:
           minimum: 1
           maximum: 255
         integrityKeyVersion:
+          description: Identity key version that signed the archived event.
           type: integer
           format: int32
           minimum: 1
@@ -3002,6 +3098,7 @@ components:
           type: string
           nullable: true
         hmacKeyVersion:
+          description: Key version for the MAC suite identified by bodyHash.alg.
           type: integer
           format: int32
           minimum: 1
