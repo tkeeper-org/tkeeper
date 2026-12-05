@@ -629,6 +629,12 @@ tasks.register('shadowJarIntegration', com.github.jengelman.gradle.plugins.shado
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
 }
 
+def testControlMarkers = [
+        'auth-dev'         : 'org/exploit/keeper/auth/dev/provider/DevAuthProvider.class',
+        'dry-run'          : 'org/exploit/keeper/emulator/controller/DryRunController.class',
+        'failure-injection': 'org/exploit/keeper/module/failure/FailureInjectionController.class',
+]
+
 tasks.register('shadowJarProductionTest', com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar) {
     group = 'build'
     description = 'Builds a production-only ECC runtime jar for production transport integration tests.'
@@ -670,14 +676,11 @@ tasks.register('shadowJarProductionTest', com.github.jengelman.gradle.plugins.sh
                 'ap2'             : 'org/exploit/keeper/payment/ap2/Ap2CommandMaterializer.class',
                 'mc-vi'           : 'org/exploit/keeper/payment/mcvi/McCommandMaterializer.class',
                 'agentic-payments' : 'org/exploit/keeper/payment/PaymentCommandMaterializer.class',
-                'auth-dev'         : 'org/exploit/keeper/auth/dev/provider/DevAuthProvider.class',
                 'mandate'          : 'org/exploit/keeper/mandate/auth/MandateAuthenticator.class',
-                'dry-run'          : 'org/exploit/keeper/emulator/controller/DryRunController.class',
-                'failure-injection': 'org/exploit/keeper/module/failure/FailureInjectionController.class',
                 'recovery'         : 'org/exploit/keeper/controller/external/RecoveryController.class',
                 'recovery-ecc'     : 'org/exploit/keeper/module/recovery/ecc/service/ECCRecoveryService.class',
                 'recovery-pqc'     : 'org/exploit/keeper/module/recovery/pqc/service/PQCRecoveryService.class',
-        ]
+        ] + testControlMarkers
         def archive = archiveFile.get().asFile
         def zip = new java.util.zip.ZipFile(archive)
         try {
@@ -852,8 +855,16 @@ def verifyBundledRuntimeDependencies = { java.util.zip.ZipFile archive ->
 
 tasks.named('shadowJar') {
     doLast {
-        new java.util.zip.ZipFile(archiveFile.get().asFile).withCloseable {
-            verifyBundledRuntimeDependencies(it)
+        new java.util.zip.ZipFile(archiveFile.get().asFile).withCloseable { archive ->
+            verifyBundledRuntimeDependencies(archive)
+
+            testControlMarkers.each { name, entry ->
+                def expected = productionModules.contains("features:$name".toString())
+                def present = archive.getEntry(entry) != null
+                if (present != expected) {
+                    throw new GradleException("Production shadow jar $name marker: expected=$expected, present=$present")
+                }
+            }
         }
     }
 }
@@ -875,14 +886,11 @@ tasks.register('artifactIsolationTest') {
                 'ap2'             : 'org/exploit/keeper/payment/ap2/Ap2CommandMaterializer.class',
                 'mc-vi'           : 'org/exploit/keeper/payment/mcvi/McCommandMaterializer.class',
                 'agentic-payments' : 'org/exploit/keeper/payment/PaymentCommandMaterializer.class',
-                'auth-dev'         : 'org/exploit/keeper/auth/dev/provider/DevAuthProvider.class',
                 'mandate'          : 'org/exploit/keeper/mandate/auth/MandateAuthenticator.class',
-                'dry-run'          : 'org/exploit/keeper/emulator/controller/DryRunController.class',
-                'failure-injection': 'org/exploit/keeper/module/failure/FailureInjectionController.class',
                 'recovery'         : 'org/exploit/keeper/controller/external/RecoveryController.class',
                 'recovery-ecc'     : 'org/exploit/keeper/module/recovery/ecc/service/ECCRecoveryService.class',
                 'recovery-pqc'     : 'org/exploit/keeper/module/recovery/pqc/service/PQCRecoveryService.class',
-        ]
+        ] + testControlMarkers
 
         def productionJar = tasks.named('shadowJarProductionTest').get().archiveFile.get().asFile
         def integrationJar = tasks.named('shadowJarIntegration').get().archiveFile.get().asFile

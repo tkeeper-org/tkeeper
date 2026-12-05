@@ -55,10 +55,12 @@ class CheckEditionTest(unittest.TestCase):
         self.assertIn("missing modules ['tkeeper.platform_ecc']", result.stderr)
 
     def test_extra_module_fails(self) -> None:
-        result = self.check(self.jar(MODULES + ["tkeeper.features.recovery"]))
+        for module in ("tkeeper.features.recovery", "tkeeper.features.auth_dev", "tkeeper.features.dry_run"):
+            with self.subTest(module=module):
+                result = self.check(self.jar(MODULES + [module]))
 
-        self.assertNotEqual(0, result.returncode)
-        self.assertIn("unexpected modules ['tkeeper.features.recovery']", result.stderr)
+                self.assertNotEqual(0, result.returncode)
+                self.assertIn(f"unexpected modules ['{module}']", result.stderr)
 
     def test_non_production_profiles_fail(self) -> None:
         for jar in (self.jar(MODULES, manifest_profile="dev"), self.jar(MODULES, inventory_profile="dev")):
