@@ -366,9 +366,11 @@ dependencies {
     testImplementation 'org.jetbrains.kotlin:kotlin-test'
     testImplementation 'org.junit.jupiter:junit-jupiter:5.14.3'
     testImplementation 'com.nimbusds:nimbus-jose-jwt:10.2'
+    testImplementation 'com.code-intelligence:jazzer-junit:0.30.0'
     testImplementation project(':platform-ecc')
     testImplementation project(':sdk')
     testFixturesImplementation 'com.upokecenter:cbor'
+    testFixturesImplementation "org.bouncycastle:bcpg-jdk18on:${bouncyCastleVersion}"
 
     api 'com.fasterxml.jackson.module:jackson-module-kotlin'
     api 'com.fasterxml.jackson.datatype:jackson-datatype-jsr310'
@@ -1070,6 +1072,21 @@ tasks.register('securityFuzz') {
 
 test {
     useJUnitPlatform()
+}
+
+tasks.register('fuzzWebAuthnCose', Test) {
+    group = 'verification'
+    description = 'Runs the coverage-guided Jazzer target for WebAuthn COSE public keys.'
+    outputs.upToDateWhen { false }
+
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform()
+    filter {
+        includeTestsMatching 'org.exploit.keeper.tests.fuzz.WebAuthnCoseFuzzTest'
+    }
+    environment 'JAZZER_FUZZ', '1'
+    systemProperty 'jazzer.max_duration', providers.gradleProperty('keeper.fuzz.duration').getOrElse('30s')
 }
 
 kotlin {

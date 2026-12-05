@@ -211,7 +211,8 @@ paths:
         deadline, and is mirrored to every member before success. Returns a single-use bearer
         invitation for the credential holder to finish with their own valid primary token, including through another peer. TTL defaults to five minutes and
         cannot exceed ten minutes. The RP and exact frontend origins must be configured on
-        every member. Registration requires ES256, user presence and user verification.
+        every member. Registration offers ES256 with the ECC platform and ML-DSA-44,
+        ML-DSA-65 and ML-DSA-87 with the PQC platform. User presence and user verification are required.
       requestBody:
         required: true
         content:
@@ -1480,7 +1481,7 @@ components:
           description: Canonical unpadded Base64url credential id from verified attestation data.
         publicKeyCose:
           type: string
-          description: Canonical unpadded Base64url public EC2/P-256 ES256 COSE key.
+          description: Canonical unpadded Base64url COSE public key for ES256 or ML-DSA-44, ML-DSA-65 or ML-DSA-87.
         rpId:
           type: string
         origins:
