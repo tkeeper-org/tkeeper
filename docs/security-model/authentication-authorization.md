@@ -68,8 +68,13 @@ Tokens must contain:
 - `sub`
 - `exp`
 - the audience claim, `aud` by default
+- `iss` equal to `auth.jwt.issuer`
 
-If `auth.jwt.issuer` is configured, `iss` must match it. Configure issuer in production.
+`auth.jwt.issuer` is required. Startup fails without it.
+
+TKeeper reloads the JWKS every `refresh`. A failed reload keeps the last loaded key set for
+at most `jwks-max-age`, `24h` by default. After that, every token from the issuer is
+rejected until a reload succeeds. See [Authentication](../deployment/configuration.md#authentication).
 
 The audience claim may be a value or an array. TKeeper checks that it equals or contains
 `auth.jwt.audience`.
@@ -347,14 +352,14 @@ Forwarded bearer credentials remain visible to a malicious recipient peer. Use s
 
 ### `UNAUTHENTICATED`
 
-The token is missing, invalid, expired, has the wrong issuer or audience, or is signed by a key not present in JWKS.
+The token is missing, invalid, expired, has the wrong issuer or audience, or is signed by a key not present in JWKS. Every token from an issuer is rejected while its JWKS has not reloaded for longer than `jwks-max-age`. The TKeeper log reports it.
 
 `Invalid audience` means the claim named by `auth.jwt.claims.audience-claim` is missing or does not
 contain `auth.jwt.audience`. `Invalid claim: <name>` means a required claim is missing or differs
 from `auth.jwt.claims.required`.
 `Invalid permission claim` means a kept permission value is not a valid pattern; the TKeeper log
 names it.
-`Invalid issuer` means `iss` matches no `auth.jwt.issuers` entry, or no configured `issuer`.
+`Invalid issuer` means `iss` matches no `auth.jwt.issuers` entry, or differs from `auth.jwt.issuer`.
 `Invalid subject` means `sub` is missing, or a token from the entry without `subject-prefix` has a
 `sub` that starts with another entry's prefix.
 

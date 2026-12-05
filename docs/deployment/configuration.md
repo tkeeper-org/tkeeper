@@ -16,7 +16,7 @@ External config can be:
 
 Multiple external locations are comma-separated. Earlier locations win because they are loaded first.
 
-At startup, TKeeper rejects unknown `keeper.*` settings with `Unknown flag: <name>`.
+At startup, TKeeper rejects unknown settings under `keeper`, `auth`, `boot`, `sentry`, `oras` and `edict` with `Unknown flag: <name>`. Other top-level namespaces are ignored.
 Core settings are always accepted. Optional module settings require that module in the build,
 even when the setting disables a feature, such as `keeper.recovery = false`.
 
@@ -135,7 +135,8 @@ Common fields:
 | `keeper.mandate.max-attempts` | Maximum protocol attempts per mandate. Defaults to `12`, range `1` to `1024` |
 | `keeper.session.*` | DKG, FROST, GG20, ML-DSA, ECIES, destroy session limits |
 
-WebAuthn registration requires the ECC platform's P256 provider. Configure the RP ID and exact
+WebAuthn registration offers ES256 with the ECC platform and ML-DSA-44, ML-DSA-65, and ML-DSA-87
+with the PQC platform. Configure the RP ID and exact
 frontend origins consistently on every peer. They describe the approval frontend, not the Keeper
 API hostname. The [registration guide](../api-reference/approvers.md#register-webauthn-from-a-hub)
 contains a complete example.
@@ -262,7 +263,7 @@ keeper.client {
 }
 ```
 
-For mutual TLS, require client certificates on every internal server and configure the peer client key store:
+Peer TLS requires mutual authentication. Enable TLS and client authentication on each internal server and configure its outbound client identity.
 
 ```hocon
 keeper.server.internal.tls {
@@ -282,6 +283,10 @@ keeper.client {
   key-store-type = "PKCS12"
 }
 ```
+
+Peer TLS allows TLS 1.3 with `TLS_AES_256_GCM_SHA384` and the `X25519MLKEM768` key exchange. Peer certificates may use ML-DSA-44, ML-DSA-65, ML-DSA-87, ECDSA P-384 or P-521, or RSA keys of 3072 bits or more. RSA handshake signatures use RSA-PSS with SHA-384 or SHA-512. RSA CA signatures may also use PKCS#1 with SHA-384 or SHA-512. The same key requirements apply to the peer certificate chain and trust anchors.
+
+Replace incompatible peer certificates and update their SPKI pins before upgrading. Each peer must connect over HTTPS and have both its server and client identity configured. Either identity can use a PEM certificate chain and private key or a key store.
 
 `keeper.client.request-timeout` is the total peer request deadline and must be positive. `connect-timeout` may impose a shorter connection deadline. `0ms` leaves connection setup bounded by the total request deadline.
 
@@ -426,12 +431,20 @@ auth {
     issuer = "https://issuer.example"
     audience = "tkeeper"
     refresh = 15m
+    jwks-max-age = 24h
     clock-skew = 15s
   }
 }
 ```
 
-When `issuer` is configured, it must match the token `iss` claim. Configure it in production to bind tokens to the expected identity provider.
+`issuer` is required, and the token `iss` claim must equal it. Startup fails with
+`auth.jwt.issuer must be set` when it is missing or blank.
+
+`refresh` defaults to `15m` and sets how often Keeper reloads the JWKS. A failed reload
+keeps the last loaded key set. `jwks-max-age` defaults to `24h` and limits how long that key
+set stays in use: when no reload has succeeded for longer than `jwks-max-age`, every token
+from that issuer is rejected until the next successful reload. `jwks-max-age` must be greater
+than `refresh` and at most `7d`; otherwise startup fails.
 
 `audience` must be present in the token audience claim, `aud` by default. Tokens must contain
 `exp`. `nbf` is honored when present.
@@ -517,7 +530,8 @@ auth {
 }
 ```
 
-Each entry takes the same fields as a plain `auth.jwt` block, and two more:
+Each entry takes the same fields as a plain `auth.jwt` block, including its own `refresh`
+and `jwks-max-age`, and two more:
 
 | Field | Default | Rule |
 | --- | --- | --- |

@@ -7,7 +7,7 @@ RSA-PSS and ECDSA used by Keeper.
 ## Verify tokens
 
 ```java
-try (var keys = JwksCache.https(jwksUri, tlsContext, Duration.ofMinutes(5))) {
+try (var keys = JwksCache.https(jwksUri, tlsContext, Duration.ofMinutes(5), Duration.ofHours(24))) {
     var verifier = JwtVerifier.builder()
             .keySource(keys)
             .issuer("https://issuer.example")
@@ -23,7 +23,11 @@ try (var keys = JwksCache.https(jwksUri, tlsContext, Duration.ofMinutes(5))) {
 Select the JWKS endpoint from trusted issuer configuration. For fixed keys use
 `Jwks.parse` and `.keys(...)`. For automatic refresh use `JwksCache.https` or
 `JwksCache.file`. The cache replaces its snapshot only after a successful
-refresh. A replacement takes effect in full, including key removals.
+refresh. A replacement takes effect in full, including key removals. The last
+argument is the maximum snapshot age: when no refresh has succeeded for longer
+than that, the cache returns an empty key set and every token is rejected until
+the next successful refresh. The maximum age must exceed the refresh interval
+and be at most seven days.
 
 The verifier binds the protected header's `kid` and `alg` to an eligible key.
 An `exp` claim is required. The verifier enforces `nbf` when present and matches
