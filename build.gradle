@@ -221,7 +221,6 @@ def featurePlatformRequirements = [
         'features:digital-assets:xrp'       : ['platform-ecc'],
         'features:digital-assets:solana'    : ['platform-ecc'],
         'features:digital-assets:xlm'       : ['platform-ecc'],
-        'features:authority-x509'           : ['platform-ecc'],
         'features:ecies'                    : ['platform-ecc'],
         'features:agentic-payments:ap2'      : ['platform-ecc'],
         'features:agentic-payments:mc-vi'    : ['platform-ecc']

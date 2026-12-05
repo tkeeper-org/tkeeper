@@ -2600,7 +2600,13 @@ components:
       required: [der64]
       properties:
         der64:
-          $ref: '#/components/schemas/NonEmptyBase64'
+          allOf:
+            - $ref: '#/components/schemas/NonEmptyBase64'
+          description: >-
+            DER TBSCertificate. Its signature AlgorithmIdentifier selects the signing algorithm and must match
+            the key without parameters: ecdsa-with-SHA256 for P256 and SECP256K1, Ed25519 for ED25519, and
+            ML-DSA-44, ML-DSA-65 or ML-DSA-87 for the same ML-DSA key. Other algorithms or parameters return
+            INVALID_AUTHORITY_ARTIFACT; a mismatched key returns KEY_ALGORITHM_MISMATCH.
 
     CalculatedSignature:
       type: object

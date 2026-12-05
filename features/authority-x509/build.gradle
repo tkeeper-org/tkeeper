@@ -27,8 +27,13 @@ configurations.matching { it.name == 'runtimeClasspath' }.configureEach {
 dependencies {
     testImplementation 'org.jetbrains.kotlin:kotlin-test'
     testImplementation(project(':'))
+    testImplementation(testFixtures(project(':')))
+    testImplementation(project(':platform-ecc'))
+    testImplementation(project(':platform-pqc'))
+    testImplementation enforcedPlatform(rootProject.anvilBom)
+    testImplementation 'org.exploit.anvil:t-mldsa'
+    testImplementation "org.bouncycastle:bcpkix-jdk18on:${rootProject.bouncyCastleVersion}"
     compileOnly(project(':'))
-    compileOnly(project(':platform-ecc'))
 
     kapt project(':build-tools:helidon-codegen')
     kapt 'io.helidon.codegen:helidon-codegen-apt:4.5.6'
