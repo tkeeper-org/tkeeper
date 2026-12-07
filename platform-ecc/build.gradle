@@ -88,6 +88,21 @@ tasks.register('fuzzProtocolStateMachines', Test) {
     systemProperty 'jazzer.max_duration', providers.gradleProperty('keeper.fuzz.duration').getOrElse('30s')
 }
 
+tasks.register('fuzzFrostMessages', Test) {
+    group = 'verification'
+    description = 'Runs coverage-guided FROST commitment lists and signature shares through the keeper handlers.'
+    outputs.upToDateWhen { false }
+
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform()
+    filter {
+        includeTestsMatching 'org.exploit.keeper.platform.ecc.fuzz.FrostMessageFuzzTest'
+    }
+    environment 'JAZZER_FUZZ', '1'
+    systemProperty 'jazzer.max_duration', providers.gradleProperty('keeper.fuzz.duration').getOrElse('30s')
+}
+
 tasks.register('fuzzKeeperProtocolStateMachines', Test) {
     group = 'verification'
     description = 'Runs coverage-guided action sequences against keeper-owned ECC protocol phases.'
