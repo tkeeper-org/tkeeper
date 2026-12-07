@@ -61,9 +61,9 @@ guarantee.
 | `threats` | Threat identifiers from the threat model. Empty only for correctness guarantees. |
 | `scope` | Repository paths (glob) of the code that enforces or can violate the guarantee. |
 | `enforcement` | The enforcement point and what runs before it. |
-| `assumptions` | Environment or operator conditions outside the code. |
+| `assumptions` | Conditions outside the code that the claim depends on: what the operator, the environment or a dependency must provide. Name the provider. An assumption needs no test, and its failure is not a defect of the guarantee. |
 | `checks` | The functional, security, and fuzz checks. |
-| `gaps` | Scenarios that the evidence does not cover. |
+| `gaps` | Required cases that no passing test verifies yet. Include the closest evidence or control when one applies. |
 | `drift` | Statements in documentation that the code contradicts. |
 
 ## Evidence references
@@ -103,23 +103,9 @@ The valid path produces the correct observable result through a real entrance.
 
 ### Security: it does not do what it must not
 
-Every way to break the claim is rejected, and the rejection has no forbidden effect.
-
-- Enumerate entrances: public HTTP, peer HTTP, SDK, background tasks, internal
-  calls, decoders, and builders. Every entrance must reject.
-- Apply the attacks that fit the claim:
-  - missing or wrong identity, or missing permission
-  - substitution of the key, authority, operation, or context
-  - replay, reordering, concurrent duplicates, or downgrade
-  - tampered storage or malicious peer input
-  - oversized or deeply nested input
-  - expired or late results, dependency failures, or timeouts
-- Assert that the rejection has no forbidden effect. Stored state and remaining
-  budgets match the state before the request. Responses, errors, logs, and audit
-  records omit signatures and secrets.
-- Assert the rejection contract. The error code matches, and the responsible peer
-  is attributed where the protocol supports it.
-- Assert correct work after the rejection: the next valid operation succeeds.
+Use the threats and assumptions of the claim to identify cases that could
+violate it. Verify the expected rejection and check that the forbidden effect
+did not occur.
 
 ### Fuzz: parameters do not change behavior outside the contract
 
@@ -144,12 +130,37 @@ reason in the entry.
 
 ### Status values
 
+Assign a status to each dimension under `checks`. Use the claim and its
+assumptions to identify the required cases. Cases can share evidence when the
+same control applies and the expected outcome is the same.
+
 | Status | Meaning |
 | --- | --- |
-| `covered` | The evidence exercises the claim for every entrance and variant it names. |
-| `partial` | Evidence exists but some entrances, variants or attacks are not exercised. `gaps` names them. |
-| `gap` | The dimension has no evidence. |
+| `covered` | Passing tests verify every required case. |
+| `partial` | Passing tests verify some required cases. List the remaining cases in `gaps`. |
+| `gap` | The dimension applies, and no passing test verifies a required case. |
 | `n/a` | The dimension does not apply. `reason` is required. |
+
+Describe each unverified case and its expected outcome. If an existing test
+covers a narrower case or a separate control reduces the risk, state where
+that evidence or control applies.
+
+A limit is not a gap. When the code does not enforce a property, state the
+boundary in the claim, or record it under `assumptions` when the operator,
+the environment or a dependency provides it. A gap names a case the claim
+requires and a test can verify.
+
+The registry covers Keeper's code. A dependency verifies its own behavior in
+its own tests: signet decodes and encodes each network's transactions, and
+Anvil implements the protocol rounds, proofs and constant-time arithmetic.
+Keeper's guarantee is how it uses them, for example that the policy and the
+signer read the same bytes.
+
+Keep `covered` when existing evidence shows the same control enforces the claim
+in the new case. If a new threat reveals a case within the claim without
+evidence, change `covered` to `partial`. A threat outside the claim leaves its
+status unchanged. Record a confirmed violation as a defect and remove
+`covered` until it is fixed.
 
 ## Coverage of the code
 

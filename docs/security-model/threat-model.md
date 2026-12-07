@@ -278,11 +278,11 @@ Residual risk:
 
 A host memory dump can expose runtime secrets on an unsealed peer running outside a TEE. In a confidential VM, host dumps cannot read the peer's private memory. Dumps taken inside the guest and plaintext data exported outside the TEE can still expose secrets. [Deployment trust boundary](#trust-boundaries)
 
-A change to the contents or location of an authenticated record invalidates its MAC. A coherent replay of an older record set at the same location can still pass verification, including a complete database rollback.
+A change to the contents or location of an authenticated record invalidates its MAC. A coherent replay of an older record set at the same location can still pass verification on that peer, including a complete database rollback. Rollback is bounded by the threshold. A peer rolled back alone holds an older generation that cannot sign with the others, and share recovery rebuilds it. Returning the cluster to an older generation requires rolling back `threshold` peers, or a majority that consistency repair follows. A majority smaller than `threshold` still exceeds the `n - threshold` fault tolerance, so both cases are outside the threshold model.
 
 Keeper can read platform side-state and destroy markers whose stored format lacks an identity binding. Moving such a record can make the key unavailable when a consistency check fails.
 
-Verify the database and backups before migrating storage. Deployments that require rollback detection need an independently protected monotonic checkpoint. Host storage controls, encrypted swap, and external audit export protect the surrounding storage and evidence.
+Verify the database and backups before migrating storage. Host storage controls, encrypted swap, and external audit export protect the surrounding storage and evidence.
 
 ### T-10: unseal material compromise
 
@@ -501,7 +501,7 @@ Treat recovery hosts as part of the key-custody boundary because blinding protec
 | Audit integrity | integrity-key signatures over encoded events |
 | Shared random generator detects known-answer and reported source failures | startup and hourly DRBG tests, required configured inputs, process-lifetime failure latch |
 | Production build boundaries | selected-profile inventory, mandatory security components, bytecode checks for protected calls |
-| Embedded native integrity and fail-closed selection | compiled SHA-256 inventory, verification before load, explicit system opt-in only for absent variants |
+| Embedded native integrity and fail-closed selection | compiled SHA-256 inventory, verification before load, no system fallback: a missing variant fails startup |
 
 ## Operational checklist
 

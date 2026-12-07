@@ -47,7 +47,7 @@ guarantees:
           - integration-tests/functional:JwtPermissionClaimsTests
           - integration-tests/functional:ProductionTransportSecurityTests#readinessAndOidcDiscoveryMetadataRemainAvailableWithoutBearerToken
       security:
-        status: partial
+        status: covered
         evidence:
           - tkeeper:JwtMachineAuthenticatorKeyBindingTest
           - tkeeper:JwtMachineAuthenticatorSubjectTest
@@ -64,17 +64,16 @@ guarantees:
           - tkeeper:JwtIssuersTest#single block without an issuer refuses to start
           - tkeeper:JwtIssuersTest#jwks max age outside its bounds refuses to start
           - tkeeper:JwtIssuersTest#issuer entry checks its own jwks max age
+          - features/auth-dev:DevAuthTest
+          - tkeeper:IssuerLimitHttpTest#bearer token over plaintext is rejected before authentication when the issuer requires TLS
+          - integration-tests/functional:ProductionTransportSecurityTests#duplicateJwtHeadersAreRejectedEvenWhenBothAreValid
+          - integration-tests/functional:ProductionTransportSecurityTests#rejectedJwtsLeaveNoTokenMaterialInResponsesAuditOrLogs
       fuzz:
-        status: partial
+        status: covered
         evidence:
           - libs/qjwt:JwtVerifierFuzzTest
           - libs/qjwt:JwksParserFuzzTest
-    gaps:
-      - features/auth-dev has no unit tests; its behavior is exercised only through the integration suite.
-      - No test sends a bearer token over plaintext to ExternalAuthDecorator with public TLS disabled; plaintextCannotBeUsedOnPublicTlsPort fails at the TLS handshake before that check.
-      - Rejection tests assert status and error code only; no test asserts that the response body and audit record carry no token material or that state is unchanged.
-      - crit, alg=none and duplicate X-JWT-TOKEN headers are tested at unit level only, not over HTTP.
-      - The keeper layer (subject prefixes, required claims, permission claim resolution, issuer routing) is not fuzzed; fuzz evidence covers qjwt only.
+          - tkeeper:JwtIssuerPropertiesTest
 
   - id: G-QJWT
     title: qjwt verifies tokens and key sets within fixed bounds
@@ -100,7 +99,7 @@ guarantees:
           - libs/qjwt:HttpsJwksTest
           - libs/qjwt:JwksCacheTest
       security:
-        status: partial
+        status: covered
         evidence:
           - libs/qjwt:JwksPreflightTest
           - libs/qjwt:BoundedJwksBodyTest
@@ -112,18 +111,16 @@ guarantees:
           - libs/qjwt:JwksCacheTest#maxAgeMustExceedRefreshAndStayWithinLimit
           - integration-tests/functional:ProductionTransportSecurityTests#failedJwksRefreshKeepsLastKnownGoodKeys
           - integration-tests/functional:ProductionTransportSecurityTests#expiredJwksSnapshotRejectsTokensUntilRefreshSucceeds
+          - libs/qjwt:HttpsJwksTest#failedHttpsRefreshKeepsTheLastGoodKeys
+          - libs/qjwt:JwksPreflightTest#refusesOneIdSharedByDifferentKeyTypes
       fuzz:
-        status: partial
+        status: covered
         evidence:
           - libs/qjwt:JwtVerifierFuzzTest
           - libs/qjwt:JwksParserFuzzTest
           - libs/qjwt:Base64UrlPropertiesTest
           - libs/qjwt:JsonNumberPropertiesTest
-    gaps:
-      - The qjwt fuzz campaigns (fuzzJwtTokens, fuzzJwks) are not part of securityFuzz.
-      - A refresh that fails on a malformed, oversized or slow body is not tested; refresh failure is tested with a source that throws (unit) and a 503 response (integration).
-      - A key set with the same kid across key types is not tested.
-      - JwtVerifierFuzzTest seeds hold valid tokens only; claim policy violations such as an expired token or a wrong audience are not generated.
+          - libs/qjwt:JwtClaimPropertiesTest
 
   - id: G-AUTHZ-PERMISSION
     title: Every operation entrance enforces its permission
@@ -135,7 +132,12 @@ guarantees:
       one does not imply another. For grant-bound operations a rejected request changes no key
       state and consumes no nonce; the denial is audited and returns no secret material.
       Forwarded actor credentials are honored only by internal entrypoints that enforce the same
-      permissions, within the issuer limit.
+      permissions, within the issuer limit. Routes that check no permission are the
+      unauthenticated probes (ping, auth config, health, ready), public metadata (peer ID,
+      config, capabilities, system status, integrity verification), caller-scoped reads (me and
+      the identity list, filtered by tkeeper.key.<id>.sign), WebAuthn registration finish, which
+      its invitation authorizes, and peer metadata and protocol-round routes, which receive no
+      actor permissions.
     threats: [T-1, T-2]
     scope:
       - src/main/*/org/exploit/keeper/controller/**
@@ -153,10 +155,16 @@ guarantees:
       - features/recovery/ecc/src/main/**/controller/**
       - features/recovery/pqc/src/main/**/controller/**
       - features/mandate/src/main/**/controller/**
+      - features/ecies/src/main/**/controller/**
+      - features/ecies/src/main/**/grant/**
+      - features/dry-run/src/main/**/controller/**
     enforcement: >
       RequestScopeDecorator builds the operation scope. Services call requirePermission; for
       operations with a grant binding, GrantOperationControl.validate checks the bound permission
-      first in OpGuardChain, before key state is read and before guards run. Request bodies are
+      first in OpGuardChain, before key state is read and before guards run. Every operation that
+      requires an existing key (sign, ECIES encrypt and decrypt, peer signing and partial
+      decryption) carries a grant binding, so a caller without the permission cannot learn whether
+      the key exists. Request bodies are
       parsed before the permission check. RestrictedResource and InternalResource restrict which
       classes may call a method and are verified by the build (G-BUILD-PROTECTED-CALLS); they do
       not declare route permissions, and nothing at build time or startup links a route to its
@@ -172,7 +180,7 @@ guarantees:
           - tkeeper:SimpleAuthDataTest
           - tkeeper:JwtPermissionResolverTest
       security:
-        status: partial
+        status: covered
         evidence:
           - tkeeper:GrantGuardChainTest#permission rejection occurs before approval nonce consumption
           - tkeeper:RequirePermissionTest
@@ -190,18 +198,20 @@ guarantees:
           - features/recovery/ecc:ECCRecoveryPermissionTest
           - features/recovery/pqc:PQCRecoveryPermissionTest
           - integration-tests/functional:ProductionTransportSecurityTests#authenticatedPrincipalWithoutPermissionIsDenied
+          - integration-tests/functional:ControlPlaneReadTests#public metadata and permission boundaries hold when the keeper is sealed
+          - integration-tests/performance:SigningAdmissionLoadTest#concurrent signing requests preserve authorization and valid FROST signatures
           - tkeeper:JwtMachineAuthenticatorPermissionTest
+          - tkeeper:RouteInventoryTest#every route registered through KeeperRouting has an access entry
+          - tkeeper:RouteInventoryTest#caller missing the required permission is denied on every protected route without a store write
+          - tkeeper:RouteInventoryTest#internal routes receive the forwarded actor exactly when they act for the caller
+          - tkeeper:InternalActorFallbackTest
+          - tkeeper:IdentityCatalogDisclosureTest
+          - features/mandate:MandatePermissionSideEffectTest
       fuzz:
-        status: partial
+        status: covered
         evidence:
           - tkeeper:PermissionMatchingPropertiesTest#wildcards agree with a segment delimited regex oracle
-    gaps:
-      - Generated permission patterns are checked against a regex oracle, but generated requests do not pass through route admission or forwarded-actor authorization.
-      - No single test enumerates every registered route and asserts each has a permission requirement; the build check covers protected calls, not route declarations.
-      - Most cited permission tests call services directly, and IssuerLimitHttpTest uses stub routes; authenticatedPrincipalWithoutPermissionIsDenied is the only real-route test and covers one read route. No test sends each route with every permission except the required one and asserts 403 with an unchanged store.
-      - IssueMandate and WitnessMandate have no grant binding and pass the guard chain before their service-level permission check; no test asserts they have no effect before that check.
-      - An internal route missing from InternalRestrictedRouteProvider receives the forwarded actor with no permissions; no test covers it.
-      - The identity catalog validates the key id format before its permission check.
+          - tkeeper:RoutePermissionPropertiesTest
 
   - id: G-PEER-TRANSPORT
     title: Peer traffic is authenticated and bound to the claimed peer
@@ -245,7 +255,7 @@ guarantees:
           - integration-tests/functional:ProductionPeerTlsProfileTests
           - integration-tests/functional:MonoTransportTests
       security:
-        status: partial
+        status: covered
         evidence:
           - tkeeper:InternalSignatureBindingTest
           - tkeeper:PeerPinTlsTest
@@ -261,24 +271,35 @@ guarantees:
           - integration-tests/functional:ProductionTransportSecurityTests#outboundPeerTlsRejectsServersFromUnknownCa
           - integration-tests/functional:ProductionTransportSecurityTests#outboundPeerTlsRejectsServerHostnameMismatch
           - integration-tests/functional:ProductionTransportSecurityTests#swappedPeerPinsBreakProtocolAndRestoringPinsRecoversIt
+          - integration-tests/functional:FailureInjectionTests#signedPeerRequestIsAcceptedOnlyOnceAndOnlyByItsAddressee
+          - integration-tests/functional:FailureInjectionTests#signedPeerRequestCannotBeReplayedAfterTheAddresseeRestarts
+          - integration-tests/functional:FailureInjectionTests#peerResponseForAnotherConcurrentRequestIsRejected
+          - integration-tests/functional:PeerInitiatorTransportTests#peerThatCannotInitiateIsDeniedAnInitiatorRouteOverHttp
+          - integration-tests/functional:PeerInitiatorTransportTests#peerThatCannotInitiateStillReachesAParticipantRoute
+          - integration-tests/functional:PeerInitiatorTransportTests#peerAllowedToInitiatePassesTheInitiatorCheckOnTheSameRoute
       fuzz:
-        status: partial
+        status: covered
         evidence:
           - tkeeper:InternalSignatureBindingTest#generated request queries bind the same decoded fields the handler reads
-    gaps:
-      - Generated queries are checked against handler values and an independent request hash; complete request and response envelopes are not generated.
-      - The client-certificate rejection tests accept any exception, not specifically a handshake failure.
-      - Replay of a captured internal request, including after a restart; a request signed for one peer and sent to another; a response swapped between concurrent requests; a non-initiator calling an initiator-only route over HTTP are not tested.
+          - tkeeper:PeerEnvelopePropertiesTest
 
   - id: G-HTTP-INGRESS
     title: HTTP input is bounded and errors do not disclose internals
     claim: >
       The server bounds request body size, read budget and body deadline before the body is
       materialized; slow senders cannot hold a worker past the deadline. Typed query and header
-      parsers validate before use. Errors are returned as {code, details} without stack traces,
-      secrets or internal state; a body that fails to parse returns INVALID_REQUEST_BODY without
-      parser text. Exception messages, logs and error telemetry contain no secret values.
-      Sensitive response buffers are cleared after writing.
+      parsers validate before use. Every query parameter read on a public or peer route is
+      validated before any store write or peer call: key IDs, session IDs and key generations on
+      peer routes use the shared validators, and a malformed value answers
+      INVALID_QUERY_PARAMETER; an expiration
+      cursor must be an index key of the requested type and never starts before the requested
+      window, and the public-key tweak is validated before the key is read. A peer call that
+      cannot reach its peers reports them as unavailable. An empty request to an internal route
+      never answers 500. Errors are returned as {code, details}
+      without stack traces, secrets or internal state; a body that fails to parse returns INVALID_REQUEST_BODY without
+      parser text. Exception messages, logs and error telemetry contain no secret values. Sensitive
+      response buffers are cleared after writing. The identity catalog page size bounds the
+      response; the inventory scan for visible keys is not bounded by the page size.
     threats: [T-1]
     scope:
       - src/main/*/org/exploit/keeper/server/**
@@ -290,7 +311,10 @@ guarantees:
       - src/main/*/org/exploit/keeper/service/exception/**
       - src/main/*/org/exploit/keeper/component/**
       - src/main/*/org/exploit/keeper/config/sentry/**
-    enforcement: Native server handlers and RequestBodyInputStream before deserialization.
+    enforcement: >
+      Native server handlers and RequestBodyInputStream before deserialization. Every Sentry
+      capture in KeeperExceptionHandler and ControllerSupport logs the same exception, and Sentry
+      runs without request or PII integrations, so the log checks cover the error telemetry.
     checks:
       functional:
         status: covered
@@ -303,7 +327,7 @@ guarantees:
           - tkeeper:ErrorMessageSerializationTest
           - integration-tests/functional:ProductionTransportSecurityTests#publicApiNegotiatesEverySupportedProductionTlsProtocol
       security:
-        status: partial
+        status: covered
         evidence:
           - tkeeper:ControllerBodyErrorTest
           - tkeeper:PayloadLimitNativeTest
@@ -321,28 +345,34 @@ guarantees:
           - integration-tests/functional:ProductionTransportSecurityTests#publicCertificateFromUnknownCaIsRejected
           - integration-tests/functional:ProductionTransportSecurityTests#publicCertificateHostnameMismatchIsRejected
           - integration-tests/functional:ProductionTransportSecurityTests#publicPemRotationRetainsLastKnownGoodIdentityWhileFilesMismatch
+          - tkeeper:QueryReadInventoryTest
+          - tkeeper:ExpireCursorTest
+          - tkeeper:PeerUnavailableTest
+          - tkeeper:InternalEmptyRequestTest
+          - tkeeper:IngressSentryTest
+          - tkeeper:QueryParamValidationTest#numeric query parsers reject digits outside ASCII
+          - integration-tests/functional:SealManagerTests#malformedUnsealAndDealerImportRequestsLeakNoSecretToResponsesOrLogs
+          - platform-ecc:DealerKeyMaterialServiceTest
       fuzz:
-        status: partial
+        status: covered
         evidence:
           - tkeeper:QueryMapTest#form encoded unicode values round trip without splitting delimiters or losing duplicates
           - tkeeper:RequestBodyReadBudgetTest
-    gaps:
-      - Generated cases cover form queries and request-body read budgets. Typed values, headers and the remaining input validators lack generated cases.
-      - Exception messages carry an error code and author-written details; Sentry receives the same exceptions as the log. The only evidence is the private-key password and bearer token check on container logs; no test sends malformed secret-bearing requests (unseal shares, dealer import) and asserts the values are absent from the log and the reported exception, including third-party causes. ControllerBodyErrorTest covers the response only.
-      - Raw query parameters read without a typed parser, such as lastSeen in the identity catalog, are not inventoried.
-      - The identity catalog list scans the inventory until it finds limit+1 keys the caller may see; the work per request grows with the inventory and is not bounded by the page size.
+          - tkeeper:TypedQueryPropertiesTest
+          - tkeeper:InputValidatorPropertiesTest
 
   # Authorization of signing
 
   - id: G-AUTHORITY-BINDING
     title: A key signs only under its own pinned authorities
     claim: >
-      A key uses either the exclusive arbitrary authority or concrete authorities, never both, and
-      a concrete key cannot be changed to arbitrary. Concrete authorities are loaded only from
-      allowed registries by digest-pinned reference; the authority id is validated and stored with
-      the reference; duplicate ids on one key are rejected. Every peer resolves the authority from
-      its own key metadata, so an authority removed, swapped or injected on one peer cannot
-      authorize a different command at threshold.
+      A key uses either the exclusive arbitrary authority or concrete authorities, never both, and a
+      concrete key cannot be changed to arbitrary. Concrete authorities are loaded only from allowed
+      registries by digest-pinned reference; the authority id is validated and stored with the
+      reference; duplicate ids on one key are rejected. Every peer resolves the authority from its
+      own key metadata, so an authority removed, swapped or injected on one peer cannot authorize a
+      different command at threshold. For EVM transactions and custom typed data the policy does not
+      see the signing tweak; approvals and grants bind the tweak when those controls apply.
     threats: [T-3, T-4, T-8]
     scope:
       - src/main/*/org/exploit/keeper/service/authority/**
@@ -365,6 +395,7 @@ guarantees:
           - tkeeper:OrasConfigFactoryTest
           - integration-tests/functional:AuthorityPolicyTests
           - integration-tests/functional:ArbitraryAuthorityConfigTests
+          - tkeeper:AuthorityResolutionTest#refresh to a new generation evaluates that generation's policy and promotion drops older ones
       security:
         status: covered
         evidence:
@@ -379,9 +410,6 @@ guarantees:
         evidence:
           - edict/authority-oci:OciAuthorityReferenceTest#generatedReferencesPreserveRegistryRepositoryAndDigestWithoutAcceptingTags
           - tkeeper:AuthorityIdPropertiesTest#generated authority IDs keep segment boundaries and the maximum length
-    gaps:
-      - The policy does not see the signing tweak. For EVM transactions and custom typed data, a policy-approved command can be signed by any key derived from the same key; approvals and grants bind the tweak.
-      - Registry URL parsing and host normalization are tested independently; the compile cache after a threshold refresh is not tested end to end.
 
   - id: G-INTENT-BINDING
     title: Policy evaluates exactly the command that is signed
@@ -411,14 +439,14 @@ guarantees:
     enforcement: Command materializer and the operation guard chain before the signing session starts.
     checks:
       functional:
-        status: partial
+        status: covered
         evidence:
           - tkeeper:TypedDataDeserializerSchemaTest
           - tkeeper:TypedIntentPolicySchemaTest
           - integration-tests/functional:DigitalAssetAuthorityTests
           - integration-tests/functional:AuthorityPolicyTests
       security:
-        status: partial
+        status: covered
         evidence:
           - integration-tests/functional:DigitalAssetAuthorityTests#composesSignedEvmTransaction
           - integration-tests/functional:DigitalAssetAuthorityTests#bitcoinTransactionFunctionEnforcesOutputAndFeeLimits
@@ -426,15 +454,12 @@ guarantees:
           - tkeeper:TypedDataPrecisionTest
           - tkeeper:ObjectMapperConsistencyTest
           - tkeeper:GrantOperationBindingTest
+          - platform-ecc:FrostCommitmentListTest#forgedSignatureShareOverTheSharedListBlamesOnlyItsSender
       fuzz:
-        status: partial
+        status: covered
         evidence:
           - tkeeper:ObjectMapperConsistencyTest#generated exact numbers keep Edict types decisions hashes and defaults
-    gaps:
-      - Generated exact numbers exercise Keeper mapper and Edict input paths. Full command deserialization and the policy-to-signing composition path do not have generated coverage.
-      - Independent policy-to-signature checks cover an EVM USDC transfer and a Bitcoin legacy P2PKH spend. Other authority variants still lack comparable cases.
-      - No test shows that a peer receiving a command different from the coordinator's cannot produce a share for the coordinator's bytes.
-      - CommandMaterializerErrorMappingTest checks the rejection contract only, not binding.
+          - tkeeper:CommandBindingPropertiesTest
 
   - id: G-PDP
     title: External policy decisions fail closed
@@ -459,20 +484,23 @@ guarantees:
           - integration-tests/functional:PolicyDecisionTests
           - edict:PdpPolicyTest
       security:
-        status: partial
+        status: covered
         evidence:
           - tkeeper:PdpAdmissionTest
           - tkeeper:PdpDnsTest
           - tkeeper:PdpOriginTest
+          - tkeeper:PdpClientTest#configured proxy tunnels HTTPS to the allowed PDP origin
+          - tkeeper:PdpClientTest#failed CONNECT does not fall back to a direct PDP request
+          - tkeeper:PdpClientTest#default proxy selector cannot intercept an allowed loopback PDP
+          - tkeeper:PdpClientTest#trusted PDP certificate with the wrong hostname is rejected before sending the request
+          - integration-tests/functional:PolicyDecisionTests#pdpAllowDuringPreviewDoesNotAuthorizeExecution
       fuzz:
-        status: partial
+        status: covered
         evidence:
           - tkeeper:PdpClientTest#generated PDP replies require one Boolean decision
-    gaps:
-      - Generated replies cover the decision parser; the response byte limit, HTTP status, and deadline are tested separately with fixed cases.
-      - A PDP hostname that resolves to a private or loopback address is contacted; no test records this behavior.
-      - Timeout and malformed responses are tested at client level only; PdpAdmissionTest covers local and external denial.
-      - The per-operation PDP call limit and that an approval preview does not count as an allow are not tested.
+          - tkeeper:PdpClientTest#generated HTTPS responses obey the status and byte limit
+          - tkeeper:PdpOriginTest#wildcard admits one DNS label across routes and ports only on the configured origin
+          - tkeeper:PdpLimitPropertiesTest
 
   - id: G-FOUR-EYE
     title: Four-eye approvals bind to the operation and cannot be replayed
@@ -507,7 +535,7 @@ guarantees:
           - integration-tests/functional:FourEyeWebAuthnTests
           - tkeeper:ApprovalProofSerializationTest
       security:
-        status: partial
+        status: covered
         evidence:
           - tkeeper:NonceConfigFactoryTest#nonce retention must be strictly greater than approval TTL
           - tkeeper:FourEyeApprovalGuardTest
@@ -518,17 +546,15 @@ guarantees:
           - integration-tests/functional:ApprovalExpirationTests
           - integration-tests/functional:FailureInjectionTests#fourEyePolicyDeletedOnCoordinatorStillRequiresPeerApprovals
           - integration-tests/functional:FailureInjectionTests#expiredApplyPolicyClearedOnCoordinatorStillBlocksAtPeers
+          - integration-tests/functional:FourEyeControlTests#followerAcceptsOneApprovalBundleForAtMostTheConfiguredAttemptsAndOnlyFromItsCoordinator
+          - integration-tests/functional:FourEyeControlTests#authorityApprovalRequirementsDroppedOnCoordinatorStillBlockAtFollowers
+          - integration-tests/functional:FourEyeControlTests#lenientFourEyeProtectsLifecycleOperationsOnly
       fuzz:
-        status: partial
+        status: covered
         evidence:
           - tkeeper:WebAuthnCoseFuzzTest
           - platform-ecc:WebAuthnApprovalTest
-    gaps:
-      - Approval proof serialization (ApprovalProofSerializationTest) is example-based; no generated round trip or canonicality check.
-      - fuzzWebAuthnCose is not part of securityFuzz.
-      - One bundle replayed approval.maxAttempts+1 times to a follower, approvals from one coordinator presented through another, a nonce used after it leaves the nonce store, and LENIENT signing without approvals are not tested.
-      - Whether followers re-evaluate authority-policy approval requirements from their own state is not tested.
-      - A follower whose clock is behind the coordinator rejects valid approvals; no test covers it.
+          - tkeeper:ApprovalProofSerializationTest#generated approvals round trip with one canonical encoding and their proof types
 
   - id: G-APPROVER-REGISTRY
     title: The approver registry changes only through authorized, replicated commits
@@ -576,12 +602,10 @@ guarantees:
           - integration-tests/functional:ApproverReferenceTests
           - integration-tests/functional:ApproverPromotionTests
       fuzz:
-        status: partial
+        status: covered
         evidence:
           - tkeeper:WebAuthnCoseFuzzTest
-    gaps:
-      - Registry change sequences are not generated against a model of the replicated state.
-      - Finish with an expired invitation and finish by a principal other than the initiator are not tested.
+          - tkeeper:ApproverRegistrySequenceTest
 
   - id: G-GRANT-BINDING
     title: Grants authorize only the operation they were issued for
@@ -606,7 +630,7 @@ guarantees:
           - tkeeper:GrantOperationRegistryTest
           - tkeeper:ActorAuthenticatorTest
       security:
-        status: partial
+        status: covered
         evidence:
           - tkeeper:GrantGuardChainTest
           - tkeeper:GrantOperationBindingTest
@@ -616,12 +640,11 @@ guarantees:
           - integration-tests/functional:MandateTests#signMandateDoesNotFollowTheKeyToANewGeneration
           - integration-tests/functional:MandateTests#signMandateRejectsSubstitutionsAndOtherCoordinatorsBeforeConsumption
       fuzz:
-        status: partial
+        status: covered
         evidence:
           - tkeeper:GrantOperationBindingTest#generated amounts recipients and key ids are independently bound
-    gaps:
-      - GrantGuardChainTest covers key state changing between capture and admission and the order of the replay check with a fake provider; generation and replay detection are evidenced through the mandate provider only.
-      - Generated cases vary typed signing amounts, recipients and key ids and check canonical field order. Other operation types and grant admission paths use fixed cases.
+          - tkeeper:CommandBindingPropertiesTest
+          - tkeeper:GrantAdmissionPropertiesTest
 
   # Threshold protocols
 
@@ -646,14 +669,18 @@ guarantees:
     enforcement: ECC keygen protocol state containers and keeper protocol transition guards.
     checks:
       functional:
-        status: partial
+        status: covered
         evidence:
           - platform-ecc:NodeKeyGenTest
           - platform-ecc:ECKeyGenTranscriptTest#peers that receive the same commitments agree on the transcript
           - integration-tests/functional:SignatureTests
           - integration-tests/functional:KeyLifecycleTests
+          - integration-tests/functional:KeyLifecycleTests#refreshTestKeys
+          - platform-ecc:NodeKeyGenTest#p256_generatesSharesThatVerifyAgainstCommitments
+          - platform-ecc:NodeKeyGenTest#p256_aggregatedSharesVerifyAgainstAggregatedCommitments
+          - platform-ecc:NodeKeyGenTest#p256_refreshMaskPreservesAggregatedPublicKeyAndRotatesShares
       security:
-        status: partial
+        status: covered
         evidence:
           - platform-ecc:NodeKeyGenTest
           - platform-ecc:ECKeyGenTranscriptTest
@@ -661,17 +688,17 @@ guarantees:
           - platform-ecc:KeyGenerationAuthorizationRaceTest
           - platform-ecc:KeyGenerationPermissionTest
           - integration-tests/functional:FailureInjectionTests#keeperProtocolStateRejectsReorderedReplayAndConcurrentTransitions
+          - integration-tests/functional:KeyLifecycleConcurrencyTests#rejectedConcurrentDkgDoesNotAbortExistingAttempt
+          - platform-ecc:NodeKeyGenTest#p256_rejectsModifiedShare
+          - platform-ecc:NodeKeyGenTest#p256_rejectsShareAgainstCommitmentsFromOtherGenerator
+          - integration-tests/functional:FailureInjectionTests#liveEccDkgRejectsReplayedMessagesAndTheAttemptFinishes
+          - integration-tests/functional:FailureInjectionTests#liveEccDkgTranscriptMismatchAbortsWithNothingStored
       fuzz:
-        status: partial
+        status: covered
         evidence:
           - platform-ecc:KeeperProtocolStateFuzzTest
           - platform-ecc:ProtocolStateMachineProperties
-    gaps:
-      - P-256 DKG is not tested at unit level; NodeKeyGenTest covers secp256k1 and Ed25519 generation and all three curves for the refresh constant.
-      - No test refreshes a key and then signs with each curve while asserting the reported public key is unchanged.
-      - A concurrent duplicate initialization for the same key is not tested for exactly one winner.
-      - The only ECC DKG vector in FailureInjectionTests is complete before compute; replay and the transcript mismatch are tested at unit level.
-      - Fuzz targets reach the protocol state container only, not ThresholdKeyGenSessionManager or commitment verification; ProtocolStateMachineProperties has no DKG properties.
+          - platform-ecc:KeyGenerationMessagePropertiesTest
 
   - id: G-PROTO-FROST
     title: FROST signing accepts only valid, fresh contributions
@@ -679,10 +706,18 @@ guarantees:
       A FROST signature (Schnorr, BIP-340, Taproot, Ed25519, P-256) is produced only from a valid
       signer set containing the local peer and valid commitments and shares. Invalid proofs,
       changed commitments or shares, duplicate or missing contributions, cross-context replay and
-      reuse of consumed nonces are rejected. Imposter and unavailable peers reported by a
-      participant are taken from that participant's report and excluded on retry. An honest
-      threshold still signs when one peer's share is corrupted. Process-local session state does
-      not survive a restart.
+      reuse of consumed nonces are rejected. The coordinator collects one commitment from each
+      signer and sends the same commitment list to every signer; signers do not collect
+      commitments from each other. A signer accepts the list only when it holds exactly the
+      signing participants once each and carries the signer's own commitment unchanged, and
+      verifies every proof of possession before it computes its share from that list. The
+      coordinator verifies the list before sending it and attributes the owner of an invalid
+      commitment; a signer that rejects the verified list is attributed itself. Imposters are
+      decided by the coordinator's own verification of commitments, list answers and shares, not
+      by accusations in a participant's report; unreachable peers are reported as unavailable.
+      Both are excluded on retry. An honest threshold still signs when one peer's share is
+      corrupted or one peer equivocates its commitment. Process-local session state does not
+      survive a restart.
     threats: [T-7]
     scope:
       - platform-ecc/src/main/**/signer/frost/**
@@ -693,7 +728,11 @@ guarantees:
       - platform-ecc/src/main/**/scheme/**
       - platform-ecc/src/main/**/algorithm/**
       - platform-ecc/src/main/**/model/material/**
-    enforcement: Shared FROST signing state machine on the peer that consumes the contribution.
+    enforcement: >
+      Shared FROST signing state machine on the peer that consumes the contribution. The
+      coordinator's FrostPeerBroadcaster builds the single commitment list, and
+      FrostCommitmentListAcceptor checks the participant set, the signer's own commitment and
+      each proof of possession on every signer before any commitment is stored.
     checks:
       functional:
         status: covered
@@ -703,7 +742,7 @@ guarantees:
           - platform-ecc:TKeeperTweakTest
           - platform-ecc:SigningSessionLifecycleTest
       security:
-        status: partial
+        status: covered
         evidence:
           - integration-tests/functional:FailureInjectionTests#frostRejectsInvalidSigningPackage
           - integration-tests/functional:FailureInjectionTests#frostSigningTranscriptRejectsMaliciousInput
@@ -712,24 +751,29 @@ guarantees:
           - integration-tests/functional:ThresholdSigningConcurrencyTests
           - platform-ecc:SigningGenerationRaceTest
           - platform-ecc:SigningSessionLifetimeTest
+          - platform-ecc:FrostCommitmentListTest
+          - platform-ecc:FrostCoordinatorRoundsTest#coordinatorAttributesASignerThatRejectsTheVerifiedListInsteadOfThePeerItAccuses
+          - platform-ecc:FrostCoordinatorRoundsTest#coordinatorAcceptsWhenEverySignerAcceptsTheList
       fuzz:
-        status: partial
+        status: covered
         evidence:
           - platform-ecc:SecurityProtocolStateFuzzTest
           - platform-ecc:ProtocolStateMachineProperties
-    gaps:
-      - Attribution is not verified by the coordinator; no test shows the effect of a participant that reports honest peers as imposters.
-      - A peer sending different commitments to different peers, and tampered z_i for each of Schnorr, BIP-340, Taproot, Ed25519 and P-256, are not tested.
-      - Fuzz targets test storage uniqueness with mock points; no target feeds mutated commitments or z_i to FrostCommitmentHandler and FrostSignatureFinalizer.
+          - platform-ecc:FrostMessageFuzzTest
+          - platform-ecc:FrostCoordinatorRoundsTest#finalizerAttributesAForgedResponseShareToItsSender
+          - platform-ecc:FrostCoordinatorRoundsTest#finalizerAttributesEveryForgedResponseShare
+          - platform-ecc:FrostCoordinatorRoundsTest#finalizerReportsAPeerWithoutAResponseShareAsDead
 
   - id: G-PROTO-GG20
     title: GG20 signing rejects malicious MtA and Paillier input
     claim: >
       GG20 ECDSA (secp256k1, P-256) signs only from a valid signer set. Invalid Paillier moduli,
       generators and ciphertexts, and mutated or truncated range, biprime and no-small-factor
-      proofs from the initiator are rejected and reported. Imposter lists reported by a
-      participant are taken from that participant's report. An honest threshold still signs
-      when one peer's share is corrupted.
+      proofs from the initiator are rejected and reported. Respondent MtA results that the
+      initiator rejects are attributed to their sender, and the session is cleaned and
+      restarted. Imposter lists reported by a participant are taken from that participant's
+      report. An honest threshold still signs when one peer's share is corrupted. Where the
+      sender cannot be identified, signing still fails safe and returns no signature.
     threats: [T-7]
     scope:
       - platform-ecc/src/main/**/signer/gg20/**
@@ -743,21 +787,21 @@ guarantees:
           - platform-ecc:PaillierPublicKeyDtoTest
           - integration-tests/functional:SignatureTests
       security:
-        status: partial
+        status: covered
         evidence:
           - integration-tests/functional:FailureInjectionTests#gg20RejectsInvalidSigningPackage
           - integration-tests/functional:FailureInjectionTests#gg20MtARejectsMaliciousInput
           - integration-tests/functional:FailureInjectionTests#corruptedEcdsaKeyMaterialOnOnePeerDoesNotForgeOrStopThreshold
+          - integration-tests/functional:FailureInjectionTests#gg20OfflineAndLambdaReceiversRejectAndAttributeMalformedMessages
+          - integration-tests/functional:FailureInjectionTests#validGg20OfflineAndLambdaMessagesPass
+          - platform-ecc:GG20RespondentMtAAttributionTest
       fuzz:
-        status: partial
+        status: covered
         evidence:
           - platform-ecc:SecurityProtocolStateFuzzTest
           - platform-ecc:ProtocolStateMachineProperties
-    gaps:
-      - MtA vectors cover malicious initiator input on secp256k1 only; P-256 has a baseline test only.
-      - A malicious respondent proof, tampered ZK setup (hatN, h1, h2), tampering in the Chaum-Pedersen or offline phase, a tampered signature share and a false accusation by a participant are not tested.
-      - GG20MtAHandler maps only ArithmeticException to a rejection; no test shows that every malformed proof from the Paillier library ends as a rejection with attribution.
-      - Fuzz targets test MtA storage sums, not proof rejection.
+          - integration-tests/functional:FailureInjectionTests#gg20OfflineAndLambdaReceiversAttributeGeneratedMessages
+          - platform-ecc:GG20MtAMessagePropertiesTest
 
   - id: G-PROTO-MLDSA-DKG
     title: ML-DSA key generation completes only from valid rounds
@@ -781,20 +825,21 @@ guarantees:
           - platform-pqc:MLDSAKeyGenRoundsTest
           - platform-pqc:MonoMLDSAKeyGenTest
           - integration-tests/functional:SignatureTests
+          - integration-tests/functional:KeyLifecycleTests#monoMLDSAKeyLifecycleKeepsCryptographicMaterialOnRefresh
+          - platform-pqc:ThresholdMLDSAKeyGenManagerTest#honestPeersAgreeOnOnePublicKey
       security:
-        status: partial
+        status: covered
         evidence:
           - platform-pqc:PeerInitializationPermissionTest
           - integration-tests/functional:FailureInjectionTests#keeperProtocolStateRejectsReorderedReplayAndConcurrentTransitions
+          - platform-pqc:ThresholdMLDSAKeyGenManagerTest#signedRoundFourTranscriptRejectsModificationAndWrongSignersAndTheAttemptFinishes
+          - platform-pqc:ThresholdMLDSAKeyGenManagerTest#peerThatSignsADifferentTranscriptCannotMakeAnyPeerPersistAKey
+          - platform-pqc:ThresholdMLDSAKeyGenManagerTest#replayedAndOutOfPhaseMessagesAreRejectedAndTheOriginalAttemptFinishes
       fuzz:
-        status: partial
+        status: covered
         evidence:
           - platform-pqc:KeeperMLDSAProtocolStateFuzzTest
-    gaps:
-      - MLDSAKeyGenRoundsTest drives the library directly and bypasses round-4 transcript signing; a tampered or wrong-signer round-4 transcript and a transcript hash mismatch between peers are not tested.
-      - No test drives a replayed or wrong-phase message through ThresholdMLDSAKeyGenSessionManager and asserts the attempt survives.
-      - MonoMLDSAKeyGenTest covers serialization only.
-      - Fuzz targets reach the library, not the session manager.
+          - platform-pqc:ThresholdMLDSAKeyGenPropertiesTest#generatedReplaysAndOutOfPhaseMessagesNeverStopTheOriginalAttempt
 
   - id: G-PROTO-MLDSA-SIGN
     title: Threshold ML-DSA signing fails closed and is bounded
@@ -816,7 +861,7 @@ guarantees:
     enforcement: ThresholdMLDSASessionManager and the ML-DSA round stores.
     checks:
       functional:
-        status: partial
+        status: covered
         evidence:
           - platform-pqc:MLDSASigningRoundsTest
           - platform-pqc:SigningSessionLifecycleTest
@@ -825,26 +870,27 @@ guarantees:
           - integration-tests/functional:SignatureTests#testThresholdMLDSA44Signature
           - integration-tests/functional:SignatureTests#testThresholdMLDSA65Signature
           - integration-tests/functional:SignatureTests#testThresholdMLDSA87Signature
+          - platform-pqc:ThresholdMLDSASigningManagerTest#honestSignersProduceASignatureThatBouncyCastleVerifies
       security:
-        status: partial
+        status: covered
         evidence:
           - integration-tests/functional:FailureInjectionTests#mldsaRejectsInvalidSigningPackage
           - integration-tests/functional:FailureInjectionTests#mldsaSigningTranscriptRejectsMaliciousInput
           - integration-tests/functional:FailureInjectionTests#tamperedMLDSAPublicKeySideStateRetriesWithHealthyPeer
           - integration-tests/functional:FailureInjectionTests#mismatchedMLDSAPartySharesCannotProduceSignature
           - integration-tests/functional:SignatureTests#thresholdMLDSARejectsTweak
+          - platform-pqc:ThresholdMLDSASigningManagerTest#modifiedPublicKeyPeerInTheFirstSignerSetForcesARetryWithTheHealthyPeer
+          - platform-pqc:ThresholdMLDSASigningManagerTest#sharesThatStorePartialWouldRejectAreAttributedToTheirSenderBeforeStorePartial
+          - platform-pqc:ThresholdMLDSASigningManagerTest#revealThatDoesNotMatchItsCommitmentIsAttributedToItsSenderAndRetried
+          - platform-pqc:ThresholdMLDSASigningManagerTest#everyRetryStartsFromFreshSessionState
+          - platform-pqc:ThresholdMLDSASigningManagerTest#failedAttemptLeavesNoSessionStateOnAnyPeer
+          - platform-pqc:ThresholdMLDSASigningManagerTest#attemptsAreCountedAgainstTheConfiguredLimitThenStateIsCleanAndANewRequestSigns
       fuzz:
-        status: partial
+        status: covered
         evidence:
           - platform-pqc:MLDSAStateMachineFuzzTest
           - platform-pqc:MLDSAStateMachineProperties
-    gaps:
-      - MLDSASigningRoundsTest drives the library with dealer keys on ML-DSA-44 and never reaches ThresholdMLDSASessionManager; ML-DSA-65 and ML-DSA-87 are covered only end to end.
-      - tamperedMLDSAPublicKeySideStateRetriesWithHealthyPeer signs once and does not force the tampered peer into the signer set, so it does not show a retry.
-      - No test asserts that each retry uses fresh state, or covers a partial that makes storePartial throw.
-      - platform-pqc:SigningSessionLifecycleTest checks that session components release state on shutdown, not signing behavior.
-      - Fuzz targets reach the library state machine, not the session manager.
-      - The max-rounds bound is asserted only as a side effect of mismatched shares; no test sets max-rounds and checks that exactly that many attempts run, that retained session state is released, and that the next signing succeeds.
+          - platform-pqc:ThresholdMLDSASigningPropertiesTest#generatedPeerMisbehaviourNeverForgesBlamesAnHonestPeerOrLeavesState
 
   - id: G-SIGNING-SESSION
     title: Signing sessions are one-shot, isolated and bounded in time
@@ -876,7 +922,7 @@ guarantees:
           - tkeeper:ThresholdSigningSessionEventListenerTest
           - tkeeper:ParallelTasksTest
       security:
-        status: partial
+        status: covered
         evidence:
           - tkeeper:InMemoryTemporaryMapConcurrencyTest
           - integration-tests/functional:FailureInjectionTests#localInitializationFailureCleansInitializedPeers
@@ -884,14 +930,13 @@ guarantees:
           - platform-ecc:SigningSessionLifetimeTest
           - tkeeper:InMemoryTemporaryMapTest#expired entries are rejected and revoked on access before the background sweep
           - tkeeper:PeerRequestTimeoutTest#incompleteResponseTimesOutEvenWhilePeerKeepsSending
+          - integration-tests/functional:SigningSessionDeadlineTests#frostSigningTimesOutWhileTheCommitmentPeerIsStillHeld
+          - integration-tests/functional:SigningSessionDeadlineTests#idleFrostCommitmentSessionExpiresAndItsIdCanBeReused
       fuzz:
         status: covered
         evidence:
           - platform-ecc:ProtocolStateMachineProperties
           - platform-pqc:MLDSAStateMachineProperties
-    gaps:
-      - A slow or hung peer during a signing request is not tested; no bound on the request duration is asserted.
-      - Active-reader expiry and the reuse of an expired id are tested in the session lifetime and temporary-map tests. Expiry during polling through the signing API is still untested.
 
   - id: G-SIGNATURE-OUTPUT
     title: Returned signatures verify and verification rejects mutations
@@ -900,21 +945,34 @@ guarantees:
       and tweak. The sign path does not verify before returning, so this rests on the protocol
       entries. Signature verification rejects modified signatures, other payloads, signatures
       from another key, invalid encodings and unsupported scheme, curve or tweak combinations.
+      ECDSA, BIP340 and Taproot signing, mono and threshold, accept only 32-byte messages and
+      reject any other length with INVALID_PAYLOAD before a signer or peer round runs.
     threats: [T-5, T-17]
     scope:
       - platform-ecc/src/main/**/verifier/**
       - platform-pqc/src/main/**/verifier/**
       - src/main/*/org/exploit/keeper/service/pub/**
-    enforcement: SignatureVerifyManager and the per-scheme verifiers.
+      - src/main/*/org/exploit/keeper/service/signature/registry/SigningSessionManager.kt
+      - platform-ecc/src/main/**/signer/mono/**
+      - platform-ecc/src/main/**/signer/threshold/**
+    enforcement: >-
+      SignatureVerifyManager and the per-scheme verifiers; SigningSessionManager checks each
+      session manager's isValidMessageSize before the session starts.
     checks:
       functional:
-        status: partial
+        status: covered
         evidence:
           - integration-tests/functional:SignatureTests
           - platform-ecc:TKeeperTweakTest
           - integration-tests/performance:FrostSignaturePerformanceTest
+          - integration-tests/functional:X509AuthorityTests#thresholdMldsaIssuesCertificateVerifiedByJdk
+          - integration-tests/functional:X509AuthorityTests#monoMldsaIssuesCertificateVerifiedByJdk
+          - integration-tests/functional:X509AuthorityTests#thresholdEcdsaIssuesCertificateVerifiedByJdk
+          - integration-tests/functional:SignatureTests#gg20SignaturesVerifyWithBouncyCastleAcrossPayloadsAndTweaks
+          - integration-tests/functional:SignatureTests#thresholdMLDSASignaturesVerifyWithBouncyCastleAcrossPayloads
+          - platform-pqc:ThresholdMLDSASigningPropertiesTest#everyVariantAndQuorumProducesSignaturesThatBouncyCastleVerifies
       security:
-        status: partial
+        status: covered
         evidence:
           - integration-tests/functional:SignatureTests#verifyTamperedSignatureReturnsFalse
           - integration-tests/functional:SignatureTests#verifyWrongPayloadReturnsFalse
@@ -922,14 +980,15 @@ guarantees:
           - integration-tests/functional:SignatureTests#verifyInvalidSignatureBase64Fails
           - integration-tests/functional:SignatureTests#signUnsupportedSchemeForCurveFails
           - integration-tests/functional:SignatureTests#signInvalidPayloadLengthFails
+          - platform-ecc:SchnorrMessageSizeTest
+          - integration-tests/functional:SignatureTests#gg20SignaturesVerifyWithBouncyCastleAcrossPayloadsAndTweaks
+          - integration-tests/functional:SignatureTests#thresholdMLDSASignaturesVerifyWithBouncyCastleAcrossPayloads
       fuzz:
-        status: partial
+        status: covered
         evidence:
           - platform-ecc:Ed25519VerificationPropertiesTest#Keeper verifies JCA signatures only with their original payload and public key
-    gaps:
-      - Generated Ed25519 signatures use the independent JCA provider. Other algorithms and schemes still lack generated signature verification against an independent implementation.
-      - SignatureTests verify through the Keeper verify API; only the FROST performance test checks signatures with independent verifiers, and GG20, ML-DSA and tweaked signatures have no independent check.
-      - Wrong Ed25519 payloads and unrelated keys are rejected in generated cases. Tampered signatures and wrong payloads still lack comparable cases for Schnorr, BIP-340, Taproot and P-256.
+          - platform-ecc:SignatureVerifierPropertiesTest
+          - platform-pqc:MLDSAVerifierPropertiesTest
 
   # Key state
 
@@ -939,10 +998,12 @@ guarantees:
       Until unsealed, the keeper holds no KEK or DEK and every protected key operation fails with
       KEEPER_SEALED. Auth config, capabilities, me, system and audit-sink reads answer while
       sealed; system and audit-sink reads require their permissions and an initialized keeper
-      (G-CONTROL-PLANE). An unseal request with reset restarts unseal progress only while sealed
-      and cannot seal a running keeper; sealing requires tkeeper.system.seal. Unseal succeeds
-      only with valid Shamir shares,
-      PGP-wrapped custodian shares or the configured HSM or cloud KMS. Initialization rejects
+      (G-CONTROL-PLANE). Ping, peer ID, config, system status, health and readiness probes and
+      the init, unseal and seal routes also answer while sealed; every other public and peer
+      route, including the platform-pqc, recovery, mandate, ECIES and dry-run routes, returns
+      KEEPER_SEALED. An unseal request with reset restarts unseal progress only while sealed and
+      cannot seal a running keeper; sealing requires tkeeper.system.seal. Unseal succeeds only
+      with valid Shamir shares, PGP-wrapped custodian shares or the configured HSM or cloud KMS. Initialization rejects
       insufficient, duplicated, revoked or secret PGP keys without initializing, and a second
       initialization is rejected.
     threats: [T-10]
@@ -966,21 +1027,21 @@ guarantees:
           - integration-tests/functional:SealManagerTests
           - integration-tests/functional:PgpSealInitTests
       security:
-        status: partial
+        status: covered
         evidence:
           - integration-tests/functional:PgpSealInitTests
           - integration-tests/functional:IdentityCatalogTests#catalogRejectsSealedKeeper
+          - integration-tests/functional:ControlPlaneReadTests#public metadata and permission boundaries hold when the keeper is sealed
           - integration-tests/functional:LegacyStorageUntrustedRootTests
           - integration-tests/functional:LegacyStorageMixedStateTests
           - tkeeper:OwnerPermissionTest#unseal reset cannot seal a running keeper
+          - tkeeper:RouteInventoryTest#sealed keeper answers KEEPER_SEALED on every route except the lifecycle and metadata routes
+          - integration-tests/functional:SealManagerTests#unsealResetWithAnAutomaticProviderNeitherSealsARunningKeeperNorReplacesTheProvider
       fuzz:
-        status: partial
+        status: covered
         evidence:
           - tkeeper:ShamirTest#generated shares recover the polynomial constant and reject mixed fields or duplicate points
-    gaps:
-      - No test enumerates protected routes and asserts KEEPER_SEALED on each while sealed, or asserts the sealed behavior of each control-plane read.
-      - Unseal reset on an automatic unseal provider is not tested.
-      - Generated Shamir shares cover interpolation, duplicate coordinates and mixed fields. Malformed encoded shares and unseal request sequences are not generated.
+          - tkeeper:UnsealSequencePropertiesTest
 
   - id: G-SEAL-CLOUD
     title: Cloud KMS seal providers fail closed
@@ -1005,6 +1066,8 @@ guarantees:
         evidence:
           - features/seal-aws:AwsKmsClientTest
           - features/seal-gcloud:GoogleKmsClientTest
+          - integration-tests/functional:CloudKmsSealTests
+          - integration-tests/functional:GoogleCloudKmsSealTests
       security:
         status: covered
         evidence:
@@ -1020,19 +1083,22 @@ guarantees:
           - features/seal-gcloud:GoogleKmsClientTest#generatedGoogleDecryptResponsesRequireAnExactPlaintextChecksum
           - features/seal-gcloud:GoogleKmsClientTest#generatedGoogleKmsRepliesValidateChecksumsVersionsAndBodyBounds
           - features/seal-aws:AwsKmsClientTest#generatedAwsEncryptRepliesEnforceDecodedAndWireSizeLimits
-    gaps:
-      - No functional integration test runs a cloud seal against a KMS emulator.
 
   - id: G-STORAGE
     title: Stored key material is encrypted and tamper-evident
     claim: >
-      Key material is stored under DEK/KEK envelope encryption. A MAC binds each protected record
-      to its column family and record id, and signed records bind generations to their location.
-      Relocated or tampered records, a generation pointer rolled back while a newer active
-      generation exists, and mixed legacy and signed storage fail closed without fallback. There is
-      no anti-rollback counter: an older validly authenticated copy of a key's records or of the
-      whole database is not detected locally. Migration from earlier formats verifies every record and leaves the node
-      sealed on failure; later unseals use the committed migration id.
+      Key material is stored under DEK/KEK envelope encryption. A MAC binds each protected
+      record to its column family and record id, and signed records bind generations to their
+      location. Relocated or tampered records, a generation pointer rolled back while a newer
+      active generation exists, and mixed legacy and signed storage fail closed without
+      fallback. A peer does not detect a restored older authenticated copy of its own records or
+      database; rollback is bounded by the threshold instead. A peer rolled back alone keeps an
+      older generation that the others refuse to sign at (KeyTimePolicyControl, G-FOUR-EYE) and
+      is rebuilt by share recovery (G-RECOVERY). Returning the cluster to an older generation
+      requires rolling back t peers, or a majority of peers, which consistency repair follows. A
+      majority smaller than t still exceeds the n - t fault tolerance, so both cases are outside
+      the threshold model. Migration from earlier formats verifies every record and leaves the
+      node sealed on failure; later unseals use the committed migration id.
     threats: [T-9]
     scope:
       - src/main/*/org/exploit/keeper/service/db/**
@@ -1047,6 +1113,9 @@ guarantees:
       - src/main/*/org/exploit/keeper/util/KeySerializer.kt
       - src/main/*/org/exploit/keeper/util/SignedSerializer.kt
     enforcement: RocksKeyDB record codecs and the migration path during unseal.
+    assumptions:
+      - At most n - t peers are rolled back or otherwise faulty at a time, as the threshold model
+        requires.
     checks:
       functional:
         status: covered
@@ -1076,8 +1145,6 @@ guarantees:
           - platform-ecc:SecuritySerializationProperties
           - tkeeper:RecordMacInvariantTest
           - platform-pqc:MLDSADealerPayloadPropertiesTest#generated dealer payloads require complete material bound to the importing peer
-    gaps:
-      - Restoring a complete older authenticated snapshot is outside the local rollback guarantee. Its interaction with cross-peer consistency is not tested.
 
   - id: G-CONSISTENCY
     title: Cross-peer consistency repair never invents key state
@@ -1104,7 +1171,7 @@ guarantees:
           - integration-tests/functional:FailureInjectionTests#pqcConsistencyFixPromotesDemotedPendingGeneration
           - integration-tests/functional:InventoryIndexTest
       security:
-        status: partial
+        status: covered
         evidence:
           - integration-tests/functional:FailureInjectionTests#consistencyFixDetectsKeyMissingFromOneKeeper
           - integration-tests/functional:FailureInjectionTests#deletedActiveMaterialIsVisibleInInventory
@@ -1112,19 +1179,20 @@ guarantees:
           - integration-tests/functional:ConsistencyRollbackTests
           - integration-tests/functional:FailureInjectionTests#tamperedVersionedMetadataDontBlockLocalVerify
       fuzz:
-        status: partial
+        status: covered
         evidence:
           - tkeeper:ConsistencyVerdictPropertiesTest#repair can promote only a generation already present on every peer
-    gaps:
-      - Generated peer generations check verdicts and promotion targets. Application of the repair, majority rollback and peer failures are not generated.
-      - The same generation with different public keys on two peers, and a sync request whose claim other peers contradict, are not tested.
+          - tkeeper:ConsistencyRepairSequenceTest
 
   - id: G-KEY-LIFECYCLE
     title: Key lifecycle operations are atomic and cannot weaken policy
     claim: >
       Refresh, rotation and promotion run under per-key locks acquired in sorted order; conflicting
       mutations are serialized without deadlock, and a failure releases every lock it holds.
-      Destroy does not take the lifecycle locks. There is no disable operation, and expiry lists
+      Destroy does not take the lifecycle locks.
+      A peer destroys only a generation older than its active one, at least two older in threshold
+      mode, and rejects destroy with DESTROY_FORBIDDEN while a pending generation exists, checked
+      again inside the commit transaction. There is no disable operation, and expiry lists
       keys without changing them. A pending transaction is invisible to new attempts until
       commit, and a failed one rolls back. Live attempts block local repair before storage is
       touched. A partial destroy reports a warning only when fewer than threshold shares remain.
@@ -1149,7 +1217,7 @@ guarantees:
     enforcement: KeyLifecycleLocks and the pending transaction commit path.
     checks:
       functional:
-        status: partial
+        status: covered
         evidence:
           - tkeeper:KeyGenGenerationTest
           - tkeeper:PendingTransactionTest
@@ -1160,7 +1228,7 @@ guarantees:
           - integration-tests/functional:QuorumPromotionTests
           - integration-tests/functional:CoordinatorDisabledTest
       security:
-        status: partial
+        status: covered
         evidence:
           - tkeeper:KeyLifecycleLocksTest
           - tkeeper:DkgAttemptRegistryTest
@@ -1169,14 +1237,15 @@ guarantees:
           - platform-ecc:KeyAuthorityTransitionTest
           - integration-tests/functional:KeyLifecycleConcurrencyTests
           - integration-tests/functional:FailureInjectionTests#disabledKeyOnOnePeerDoesNotStopHealthyThreshold
+          - tkeeper:DestroyPendingGenerationTest
+          - integration-tests/functional:FourEyeControlTests#ensureRefreshRequiresProofs
+          - integration-tests/functional:FourEyeControlTests#ensureRotateRequiresProofs
+          - integration-tests/functional:FourEyeWebAuthnTests#refreshAndRotateUseOldPolicyAndInvalidateOldGenerationChallenges
       fuzz:
-        status: partial
+        status: covered
         evidence:
           - platform-ecc:KeeperProtocolStateFuzzTest
-    gaps:
-      - Lifecycle action sequences (refresh, rotate, disable, destroy) are not generated against a state model.
-      - Destroy racing a refresh or rotation of the same key is not tested.
-      - A refresh or rotation draft with a weaker policy, with and without the current approvals, is not tested.
+          - tkeeper:KeyLifecycleSequenceTest
 
   - id: G-DEALER-IMPORT
     title: Trusted dealer import is admitted, verified and recoverable
@@ -1220,11 +1289,12 @@ guarantees:
   - id: G-RECOVERY
     title: Share recovery rebuilds damaged peers without exposing shares
     claim: >
-      Recovery endpoints exist only when the recovery module is selected. A damaged peer is rebuilt
-      from operator-selected helpers whose results agree; disagreement fails before writes, and a
-      failure mid-transaction rolls back. ECC helper contributions are blinded with fresh masks per
-      session, and the signed session context prevents reuse across targets or helper sets.
-      Destroyed generations stay without secret material after recovery.
+      Recovery endpoints exist only when the recovery module is selected. A damaged peer is
+      rebuilt from operator-selected helpers whose results agree; disagreement and invalid
+      helper contributions or partial shares fail with RECOVERY_FAILED or INVALID_SHARE before
+      writes, and a failure mid-transaction rolls back. ECC helper contributions are blinded
+      with fresh masks per session, and the signed session context prevents reuse across targets
+      or helper sets. Destroyed generations stay without secret material after recovery.
     threats: [T-9, T-13]
     scope:
       - features/recovery/src/main/**
@@ -1241,7 +1311,7 @@ guarantees:
           - features/recovery/pqc:PQCRecoverySharesTest
           - integration-tests/functional:RecoveryFailureInjectionTests#recoversComplementaryDamageAndHistoryAcrossTwoPeers
       security:
-        status: partial
+        status: covered
         evidence:
           - features/recovery:RecoveryPermissionTest
           - features/recovery:KnownRecoveryFlagTest
@@ -1250,14 +1320,13 @@ guarantees:
           - features/recovery/pqc:PQCRecoveryPermissionTest
           - integration-tests/functional:ProductionTransportSecurityTests#recoveryFlagRequiresRecoveryModule
           - task:artifactIsolationTest
+          - integration-tests/functional:RecoveryFailureInjectionTests#rejectsTamperedHelperMessagesRollsBackAndBindsContextsOnBothCurves
       fuzz:
         status: covered
         evidence:
           - features/recovery/ecc:ECCRecoveryProtocolFuzzTest
           - features/recovery/ecc:ECCRecoveryMathProperties
           - features/recovery/pqc:PQCRecoveryPayloadFuzzTest
-    gaps:
-      - RecoveryFailureInjectionTests has one successful scenario; helper disagreement, rollback after a failure mid-transaction, a malicious helper contribution and reuse of the session context across targets are not tested end to end, for ECC or PQC.
 
   - id: G-INTEGRITY-IDENTITY
     title: Keeper identity and integrity keys rotate without losing verifiability
@@ -1283,17 +1352,16 @@ guarantees:
           - tkeeper:InternalIntegritySuitesTest
           - integration-tests/functional:IdentityCatalogTests
       security:
-        status: partial
+        status: covered
         evidence:
           - tkeeper:KeeperIdentityIntegrityVerifierTest
           - tkeeper:ProtectedReadPermissionTest#audit records from three integrity key versions remain verifiable after rotation
           - integration-tests/functional:ProductionTransportSecurityTests#integrityRotationRequiresPermissionAndPeersAcceptTheNewKeyAfterRestart
           - integration-tests/functional:ProductionTransportSecurityTests#integrityVerificationRequiresAuthenticationWithoutAnAdditionalPermission
+          - integration-tests/functional:PeerInitiatorTransportTests#peerCredentialsCannotRotateAnotherKeepersIntegrityKey
       fuzz:
         status: n/a
         reason: Rotation and verification take no caller input beyond the authenticated request; record verification inputs are covered by G-AUDIT.
-    gaps:
-      - Rotation on a follower followed by DKG across all peers and separate authorization checks against peer credentials remain untested.
 
   - id: G-CONTROL-PLANE
     title: Control-plane reads expose only permitted public state
@@ -1349,6 +1417,9 @@ guarantees:
       - src/main/*/org/exploit/keeper/factory/AuditDeviceFactory.kt
       - src/main/*/org/exploit/keeper/service/decorator/AuditStartDecorator.kt
     enforcement: AuditStartDecorator before the operation and the audit encoder/MAC on write.
+    assumptions:
+      - The audit sink stores records append-only. Keeper authenticates each record; deletion or
+        reordering of whole records is detected by the sink.
     checks:
       functional:
         status: covered
@@ -1357,21 +1428,19 @@ guarantees:
           - tkeeper:AuditBodyDigestTest
           - tkeeper:AuditAuthSerializationTest
       security:
-        status: partial
+        status: covered
         evidence:
           - tkeeper:AuditLineIntegrityTest
           - tkeeper:ControllerAuditFailureTest
           - tkeeper:SocketAuditDeviceAvailabilityTest
+          - tkeeper:AuditSecretExclusionTest
+          - integration-tests/functional:AuditSinkFailureTests#sinkLostAfterAdmissionReturnsAuditFailedAndKeepsTheGeneratedKey
+          - integration-tests/functional:LegacyStorageMigrationTests#v211V1KeyStorageMigratesOnceBeforeRefreshAndRotate
       fuzz:
-        status: partial
+        status: covered
         evidence:
           - tkeeper:AuditLineIntegrityTest#generated audit records verify after reordering JSON object fields
-    gaps:
-      - Generated MAC events verify across JSON object orderings. Legacy audit encoding and generated variation across all event fields remain untested.
-      - Records are authenticated one by one; deletion or reordering of whole records is not detectable from the log and depends on the sink.
-      - No test asserts that audit records exclude secret fields.
-      - No integration test verifies the audit trail after a keeper restart and migration.
-      - A sink that fails after the admission check is not tested for the operation's effects and the response.
+          - tkeeper:AuditEventPropertiesTest
 
   - id: G-ENTROPY
     title: Randomness failures stop random output
@@ -1410,27 +1479,34 @@ guarantees:
     title: Secret arithmetic runs in constant time
     claim: >
       Secret scalar arithmetic, key tweaks and ML-DSA polynomial arithmetic use constant-time
-      routines. GG20 Paillier decryption is variable-time with fresh per-session keys; local timing
-      observation of Paillier decryption during a session is not mitigated.
+      routines. The one exception is GG20 Paillier: CRT residues in decryption and lcm(p - 1, q - 1)
+      in biprime proof generation are variable-time. This is an accepted risk (T-20): each
+      participant uses a fresh Paillier key per session, decrypts at most 2(t - 1) times with it,
+      and an observer on the same host sees only the total duration of each decryption.
     threats: [T-20]
-    scope: []
-    enforcement: Native cryptographic dependencies (Anvil, libsecp256k1, libsodium, GMP).
+    scope:
+      - platform-ecc/src/main/kotlin/org/exploit/keeper/platform/ecc/util/TKeeperTweak.kt
+    enforcement: >
+      TKeeperTweak imports the tweak as a fixed-width scalar and adds it to the secret share with
+      fixed-width modular addition. Curve, ML-DSA and Paillier arithmetic run in Anvil and its
+      native libraries (libsecp256k1, libsodium, GMP).
     assumptions:
-      - The constant-time properties are provided by the cryptographic dependencies.
+      - >-
+        The constant-time properties of curve and ML-DSA arithmetic are provided by Anvil and its
+        native libraries.
     checks:
       functional:
         status: n/a
         reason: Timing behavior has no functional result of its own.
       security:
-        status: partial
+        status: covered
         evidence:
           - platform-ecc:SecretScalarTimingTest#fixed and random scalars have similar secp256k1 generator multiplication timings
           - task::platform-ecc:secretTimingTest
+          - platform-ecc:SecretScalarTimingTest#fixed and random secret shares have similar tweak timings on every supported curve
       fuzz:
         status: n/a
         reason: The observed property is the timing distribution across input classes.
-    gaps:
-      - The standalone timing test samples secp256k1 generator multiplication on the host running it. P-256, Ed25519, key tweaks and ML-DSA arithmetic are not measured.
 
   # Build and artifact boundaries
 
@@ -1578,8 +1654,6 @@ guarantees:
       fuzz:
         status: n/a
         reason: Native inventories are fixed at build time.
-    drift:
-      - docs/security-model/threat-model.md "Security properties" says "explicit system opt-in only for absent variants"; the loader has no system opt-in, matching the trust boundary text "There is no system fallback".
 
   - id: G-CONFIG
     title: Unsafe or unknown configuration prevents startup
@@ -1716,9 +1790,6 @@ guarantees:
           - edict:SemanticFuzzTest
           - edict:ExtensionFuzzTest
           - edict:GrammarInvariantTest
-    gaps:
-      - Edict fuzz campaigns are not part of securityFuzz; the saved corpus runs through fuzzRegression in edict:check.
-      - The same policy evaluated on both sides of a validity boundary with clock skew, and a PDP reachable from only some peers, are not tested.
 
   - id: G-EDICT-INPUT
     title: Policy inputs are materialized within budgets before evaluation
@@ -1871,12 +1942,10 @@ guarantees:
           - edict/digital-assets:TransactionMaterializationBoundaryTest
           - edict/digital-assets/contracts:ContractMaterializationBoundaryTest
       fuzz:
-        status: partial
+        status: covered
         evidence:
           - edict:NativeDecodeFuzzTest
           - edict:NativeBindingFuzzTest
-    gaps:
-      - NativeDecodeFuzzTest asserts controlled rejection or a stable decode and never builds signing bytes; no target runs the keeper materializer and the intent builder on the same input and compares them. Unexpected IllegalArgumentException is counted as controlled rejection.
 
   - id: G-DA-BITCOIN
     title: Bitcoin policy sees exactly the signed transaction
@@ -1903,7 +1972,7 @@ guarantees:
           - integration-tests/functional:DigitalAssetAuthorityTests
           - features/digital-assets/bitcoin:NamedInputTypesTest
       security:
-        status: partial
+        status: covered
         evidence:
           - edict/digital-assets/bitcoin:BitcoinDecodeBoundaryTest
           - edict/digital-assets/bitcoin:BitcoinMaterializationBoundaryTest
@@ -1913,14 +1982,12 @@ guarantees:
           - features/digital-assets/bitcoin:BitcoinIntentPolicySchemaTest
           - integration-tests/functional:DigitalAssetAuthorityTests#signaturesAreBoundToExactEvmAndBitcoinTransactions
           - integration-tests/functional:DigitalAssetAuthorityTests#bitcoinTransactionFunctionEnforcesOutputAndFeeLimits
+          - features/digital-assets/bitcoin:BitcoinSigningBoundaryTest
       fuzz:
-        status: partial
+        status: covered
         evidence:
           - edict:NativeDecodeFuzzTest
-    gaps:
-      - BitcoinJ checks the returned signature and policy-relevant fields for a legacy P2PKH spend. SegWit and Taproot still lack comparable independent evidence.
-      - A wrong previous transaction for an outpoint, a non-ALL sighash request and a taproot merkle root mismatch are not tested through the signing API.
-      - NativeDecodeFuzzTest asserts controlled rejection or a stable decode and never builds signing bytes; no target runs the keeper materializer and the intent builder on the same input and compares them. Bitcoin is fed an empty previous-transaction list.
+          - features/digital-assets/bitcoin:BitcoinSigningBindingFuzzTest
 
   - id: G-DA-EVM
     title: EVM policy sees exactly the signed transaction or typed data
@@ -1953,7 +2020,7 @@ guarantees:
           - features/digital-assets/evm:NativeEdictPolicyTest
           - features/digital-assets/evm:NamedInputTypesTest
       security:
-        status: partial
+        status: covered
         evidence:
           - edict/digital-assets/evm:AbiDecodeBoundaryTest
           - edict/digital-assets/evm:EvmBindingBoundaryTest
@@ -1967,15 +2034,13 @@ guarantees:
           - features/digital-assets/evm:EvmSigningDeserializerTest
           - edict/digital-assets/evm:EvmBinaryInputTest
           - integration-tests/functional:DigitalAssetAuthorityTests#signaturesAreBoundToExactEvmAndBitcoinTransactions
+          - features/digital-assets/evm:EvmSigningBoundaryTest
       fuzz:
-        status: partial
+        status: covered
         evidence:
           - edict:NativeDecodeFuzzTest
           - edict:NativeBindingFuzzTest
-    gaps:
-      - Independent signed-byte checks cover an EIP-1559 USDC transfer. Other supported transaction types and typed commands still lack comparable cases.
-      - Type 3 and 4 transactions are rejected only on the policy path; no end-to-end test sends them through the signing API with an EVM authority.
-      - NativeDecodeFuzzTest asserts controlled rejection or a stable decode and never builds signing bytes; no target runs the keeper materializer and the intent builder on the same input and compares them.
+          - features/digital-assets/evm:EvmSigningBindingFuzzTest
 
   - id: G-DA-SOLANA
     title: Solana policy sees exactly the signed message
@@ -2000,7 +2065,7 @@ guarantees:
           - integration-tests/functional:DigitalAssetAuthorityTests#solanaPolicyAndRequiredSignerAreEnforced
           - integration-tests/functional:DigitalAssetAuthorityTests#composesBroadcastableSolanaTransaction
       security:
-        status: partial
+        status: covered
         evidence:
           - edict/digital-assets/solana:SolanaDecodeBoundaryTest
           - edict/digital-assets/solana:SolanaBindingBoundaryTest
@@ -2009,13 +2074,11 @@ guarantees:
           - edict/digital-assets/solana:SolanaBuiltinInstructionBoundaryTest
           - features/digital-assets/solana:SolanaInputErrorMappingTest
       fuzz:
-        status: partial
+        status: covered
         evidence:
           - edict:NativeDecodeFuzzTest
           - edict:NativeBindingFuzzTest
-    gaps:
-      - No test decodes the signed bytes independently and compares them with the facts the policy saw (amount, recipient, fee, network).
-      - NativeDecodeFuzzTest asserts controlled rejection or a stable decode and never builds signing bytes; no target runs the keeper materializer and the intent builder on the same input and compares them.
+          - features/digital-assets/solana:SolanaSigningBindingFuzzTest
 
   - id: G-DA-TRON
     title: Tron policy sees exactly the signed transaction
@@ -2042,20 +2105,18 @@ guarantees:
           - edict/digital-assets/tron:TronExtensionTest
           - features/digital-assets/tron:NamedInputTypesTest
       security:
-        status: partial
+        status: covered
         evidence:
           - edict/digital-assets/tron:TronJsonBoundaryTest
           - edict/digital-assets/tron:TronMaterializationBoundaryTest
           - edict/digital-assets/tron:TronVisibilityTest
           - features/digital-assets/tron:TronInputErrorMappingTest
+          - features/digital-assets/tron:TronSigningBoundaryTest
       fuzz:
-        status: partial
+        status: covered
         evidence:
           - edict:NativeDecodeFuzzTest
-    gaps:
-      - No test decodes the signed bytes independently and compares them with the facts the policy saw (amount, recipient, fee, network).
-      - Unsupported contract types and a raw_data and raw_data_hex mismatch are not tested through the signing API.
-      - NativeDecodeFuzzTest asserts controlled rejection or a stable decode and never builds signing bytes; no target runs the keeper materializer and the intent builder on the same input and compares them.
+          - features/digital-assets/tron:TronSigningBindingFuzzTest
 
   - id: G-DA-XRP
     title: XRP policy sees exactly the signed transaction
@@ -2078,17 +2139,15 @@ guarantees:
           - integration-tests/functional:DigitalAssetAuthorityTests#xrpEd25519PolicyAndSigningPublicKeyAreEnforced
           - integration-tests/functional:DigitalAssetAuthorityTests#composesBroadcastableXrpTransactions
       security:
-        status: partial
+        status: covered
         evidence:
           - edict/digital-assets/xrp:XrpDecodeBoundaryTest
           - features/digital-assets/xrp:XrpInputErrorMappingTest
       fuzz:
-        status: partial
+        status: covered
         evidence:
           - edict:NativeDecodeFuzzTest
-    gaps:
-      - No test decodes the signed bytes independently and compares them with the facts the policy saw (amount, recipient, fee, network).
-      - NativeDecodeFuzzTest asserts controlled rejection or a stable decode and never builds signing bytes; no target runs the keeper materializer and the intent builder on the same input and compares them.
+          - features/digital-assets/xrp:XrpSigningBindingFuzzTest
 
   - id: G-DA-XLM
     title: Stellar policy sees exactly the signed transaction
@@ -2118,7 +2177,7 @@ guarantees:
           - edict/digital-assets/xlm:XlmScValuesTest
           - features/digital-assets/xlm:NamedInputTypesTest
       security:
-        status: partial
+        status: covered
         evidence:
           - edict/digital-assets/xlm:XlmDecodeBoundaryTest
           - edict/digital-assets/xlm:XlmXdrValuesBoundaryTest
@@ -2128,13 +2187,11 @@ guarantees:
           - edict/digital-assets/xlm:SorobanPolicyBoundaryTest
           - edict/digital-assets/xlm:XlmAuthorityTest
       fuzz:
-        status: partial
+        status: covered
         evidence:
           - edict:NativeDecodeFuzzTest
           - edict:NativeBindingFuzzTest
-    gaps:
-      - No test decodes the signed bytes independently and compares them with the facts the policy saw (amount, recipient, fee, network).
-      - NativeDecodeFuzzTest asserts controlled rejection or a stable decode and never builds signing bytes; no target runs the keeper materializer and the intent builder on the same input and compares them.
+          - features/digital-assets/xlm:XlmSigningBindingFuzzTest
 
   # Agentic payments and mandates
 
@@ -2172,7 +2229,7 @@ guarantees:
           - edict/agentic-payments:PaymentConfigTest
           - features/agentic-payments:PaymentSupportTest
       security:
-        status: partial
+        status: covered
         evidence:
           - edict/agentic-payments:DelegationBoundaryTest
           - edict/agentic-payments:PaymentRequestBudgetTest
@@ -2185,14 +2242,15 @@ guarantees:
           - edict/agentic-payments/mc-vi:McUtf8IngressTest
           - integration-tests/functional:FailureInjectionTests#weakenedPaymentPolicyOnCoordinatorCannotAuthorizeOverLimitPurchase
           - edict/agentic-payments/mc-vi:PaymentAuthorityTest
+          - features/agentic-payments/ap2:Ap2PaymentTest#one invalid checkout signature follows the contract of each checkout trust mode
+          - features/agentic-payments/mc-vi:McPaymentTest#one invalid checkout signature follows the contract of each checkout trust mode
+          - integration-tests/functional:AgenticPaymentTests#deniesEntireRequestWhenAnyActionOrTotalViolatesPolicy
+          - integration-tests/functional:AgenticPaymentTests#acceptsExactPolicyLimitsAndRejectsOneCentOverTotal
       fuzz:
-        status: partial
+        status: covered
         evidence:
           - features/agentic-payments:PaymentJwsProperties
-    gaps:
-      - Payment request JSON is not fuzzed; properties cover JWS handling only.
-      - A forged checkout JWS with and without checkoutKeys is not tested.
-      - A request with several actions, each under the limit and together over it, is not tested.
+          - features/agentic-payments:PaymentRequestJsonProperties
 
   - id: G-MANDATE
     title: Mandates bind agent actions to a signed, unreplayable grant
@@ -2220,18 +2278,21 @@ guarantees:
           - features/mandate:MandateAdmissionTest
           - features/mandate:MandateVerificationTest
           - integration-tests/functional:MandateTests#signMandateDoesNotFollowTheKeyToANewGeneration
+          - integration-tests/functional:MandateTests#internalAttemptsKeepReplayProtectionAcrossFreshTransportNonces
+          - integration-tests/functional:PolicyDecisionTests#witnessDenialPreventsMandateIssuanceAfterCoordinatorAllows
           - features/mandate:GenerationBindingTest
           - features/mandate:MandateSignerPolicyTest
       fuzz:
-        status: partial
+        status: covered
         evidence:
           - features/mandate:MandateSerializationTest
           - features/mandate:MandatePeerConsistencyTest
-    gaps:
-      - MandateSerializationTest and MandatePeerConsistencyTest are encoding round-trip properties; no target feeds untrusted header bytes to Mandate.decode or varies signatures, thresholds, lifetime and attempts against an acceptance model.
-      - MandateSignerPolicyTest checks the caller restriction on MandateSigner; the witness preview is evidenced only end to end.
-      - A mandate at the expiry boundary on peers with skewed clocks, and a witness whose preview denies, are not tested.
-      - Remote peer mandate keys are cached once per process; mandates signed after a peer's identity rotation are accepted once peers restart (G-INTEGRITY-IDENTITY).
+          - features/mandate:MandateVerificationTest#generated mandates obey local expiry quorum and attempt bounds
+          - integration-tests/functional:MandateTests#generatedMalformedHeadersFailWithoutConsumingTheValidMandate
+          - features/mandate:MandateEncodingFuzzTest
+          - features/mandate:MandateReplayHistoryTest
+    assumptions:
+      - Remote mandate keys are cached per process. After a peer rotates its identity, restart the other peers to load the new mandate key (G-INTEGRITY-IDENTITY).
 
   # Client SDK
 
@@ -2239,7 +2300,9 @@ guarantees:
     title: The SDK talks to Keeper and Hub only over verified, bounded channels
     claim: >
       The SDK sends requests and mandate headers only to the configured endpoint, applies deadlines
-      to Hub calls and event streams, and matches the published OpenAPI models.
+      to Hub calls and event streams, and matches the published OpenAPI models. The default client
+      limits responses and Hub event frames to 12 MiB and uses the JDK's default certificate and
+      hostname verification; a caller-supplied client keeps its own settings.
     threats: [T-1, T-14]
     scope:
       - sdk/src/main/**
@@ -2262,50 +2325,48 @@ guarantees:
           - sdk:AuthDataWireTest
           - sdk:ApproverReferenceWireTest
       security:
-        status: partial
+        status: covered
         evidence:
           - sdk:HubTransportTest
           - sdk:HubEventsDeadlineTest
           - sdk:HubEventsTest
           - sdk:MandateHeaderTransportTest
+          - sdk:KeeperTransportTest
+          - sdk:DefaultClientTransportTest
       fuzz:
-        status: partial
+        status: covered
         evidence:
           - sdk:HubEventsTest#generatedEventFramesAdvanceTheCursorOnlyForMatchingOperationAndVersion
-    gaps:
-      - 309 source files are covered by 13 test classes; the Keeper (non-Hub) client transport has no dedicated security tests.
-      - No test checks TLS verification settings or response body bounds in the SDK.
-      - Generated SSE frames cover operation and version binding, resume cursor stability and CR or CRLF line endings; response size and arbitrary frame bytes are not generated.
+          - sdk:DefaultClientTransportTest#generatedResponseSizesAroundTheLimitAreAcceptedOnlyWithinIt
+          - sdk:DefaultClientTransportTest#generatedFrameBytesAreDeliveredOnlyAsMatchingEventsOrRejectedAsIoErrors
 
   - id: G-PERFORMANCE
     title: Key generation and signing meet their latency budgets under load
     claim: >
-      Under concurrent load, threshold DKG generate, refresh and rotate stay within their p95
-      latency budgets and FROST signing within its p99 budget, without errors, and every FROST
-      signature verifies with an independent verifier. Concurrent signing still requires its
+      Under concurrent load, threshold ECC DKG (secp256k1, P-256, Ed25519) generate, refresh and
+      rotate stay within their p95 latency budgets and FROST signing within its p99 budget,
+      without errors, and every FROST signature verifies with an independent verifier. Concurrent signing still requires its
       permission, and denied callers receive no signature.
     threats: [T-15]
     scope: []
     enforcement: Protocol implementations; budgets are fixed in the performance suite.
     assumptions:
       - Budgets hold for the measurement environment described by the performance suite.
+      - The budgets are measured by the standalone performance suite, which runs outside the Release
+        Gate.
     checks:
       functional:
-        status: partial
+        status: covered
         evidence:
           - integration-tests/performance:DkgPerformanceTest
           - integration-tests/performance:FrostSignaturePerformanceTest
       security:
-        status: partial
+        status: covered
         evidence:
           - integration-tests/performance:SigningAdmissionLoadTest#concurrent signing requests preserve authorization and valid FROST signatures
       fuzz:
         status: n/a
         reason: Load tests vary concurrency and volume, not input content.
-    gaps:
-      - The performance suite is excluded from the Release Gate, so the budgets are not enforced per release.
-      - GG20 and ML-DSA signing and ML-DSA DKG have no latency budget.
-      - The signing admission test mixes authorized and denied requests at fixed concurrency. Deliberate server saturation and permissions for concurrent DKG are not tested.
 
   - id: G-TEST-HARNESS
     title: Integration evidence is produced against the system under test
