@@ -367,6 +367,13 @@ dependencies {
     testImplementation 'com.nimbusds:nimbus-jose-jwt:10.2'
     testImplementation 'com.code-intelligence:jazzer-junit:0.30.0'
     testImplementation project(':platform-ecc')
+    testImplementation project(':platform-pqc')
+    testImplementation project(':features:ecies')
+    testImplementation project(':features:mandate')
+    testImplementation project(':features:dry-run')
+    testImplementation project(':features:recovery')
+    testImplementation project(':features:recovery:ecc')
+    testImplementation project(':features:recovery:pqc')
     testImplementation project(':sdk')
     testFixturesImplementation 'com.upokecenter:cbor'
     testFixturesImplementation "org.bouncycastle:bcpg-jdk18on:${bouncyCastleVersion}"
@@ -1071,10 +1078,27 @@ tasks.register('securityFuzz') {
     dependsOn ':platform-ecc:fuzzSecurityParsers'
     dependsOn ':platform-ecc:fuzzProtocolStateMachines'
     dependsOn ':platform-ecc:fuzzKeeperProtocolStateMachines'
+    dependsOn ':platform-ecc:fuzzFrostMessages'
     dependsOn ':platform-pqc:fuzzMLDSAStateMachine'
     dependsOn ':platform-pqc:fuzzKeeperMLDSAProtocols'
     dependsOn ':features:recovery:ecc:fuzzRecoveryProtocol'
     dependsOn ':features:recovery:pqc:fuzzRecoveryPayloads'
+    dependsOn ':libs:qjwt:fuzzJwtTokens'
+    dependsOn ':libs:qjwt:fuzzJwks'
+    dependsOn 'fuzzWebAuthnCose'
+    dependsOn ':edict:fuzzSource'
+    dependsOn ':edict:fuzzInput'
+    dependsOn ':edict:fuzzSemantics'
+    dependsOn ':edict:fuzzExtensions'
+    dependsOn ':edict:fuzzNative'
+    dependsOn ':edict:fuzzBindings'
+    dependsOn ':features:digital-assets:bitcoin:fuzzSigningBinding'
+    dependsOn ':features:digital-assets:evm:fuzzSigningBinding'
+    dependsOn ':features:digital-assets:tron:fuzzSigningBinding'
+    dependsOn ':features:digital-assets:solana:fuzzSigningBinding'
+    dependsOn ':features:digital-assets:xrp:fuzzSigningBinding'
+    dependsOn ':features:digital-assets:xlm:fuzzSigningBinding'
+    dependsOn ':features:mandate:fuzzMandateEncoding'
 }
 
 test {

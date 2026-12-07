@@ -27,6 +27,8 @@ configurations.matching { it.name == 'runtimeClasspath' }.configureEach {
 dependencies {
     testImplementation 'org.jetbrains.kotlin:kotlin-test'
     testImplementation testFixtures(project(':integration-tests'))
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.14.3'
+    testImplementation 'com.code-intelligence:jazzer-junit:0.30.0'
     testImplementation(project(':'))
     testImplementation(project(':platform-ecc'))
     compileOnly(project(':'))
@@ -57,4 +59,19 @@ kotlin {
 
 test {
     useJUnitPlatform()
+}
+
+tasks.register('fuzzSigningBinding', Test) {
+    group = 'verification'
+    description = 'Runs coverage-guided checks that Evm signing material is derived from the transaction the policy read.'
+    outputs.upToDateWhen { false }
+
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform()
+    filter {
+        includeTestsMatching 'org.exploit.keeper.authority.evm.fuzz.EvmSigningBindingFuzzTest'
+    }
+    environment 'JAZZER_FUZZ', '1'
+    systemProperty 'jazzer.max_duration', providers.gradleProperty('keeper.fuzz.duration').getOrElse('30s')
 }

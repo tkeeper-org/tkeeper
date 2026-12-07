@@ -27,7 +27,11 @@ configurations.matching { it.name in ['runtimeClasspath', 'runtimeElements'] }.c
 dependencies {
     testImplementation 'org.jetbrains.kotlin:kotlin-test'
     testImplementation 'io.kotest:kotest-property:6.1.11'
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.14.3'
+    testImplementation 'com.code-intelligence:jazzer-junit:0.30.0'
     testImplementation(project(':'))
+    testImplementation(testFixtures(project(':')))
+    testImplementation project(':platform-ecc')
     testImplementation project(':sdk')
     testImplementation project(':edict:formats')
     compileOnly(project(':'))
@@ -56,4 +60,19 @@ kotlin {
 
 test {
     useJUnitPlatform()
+}
+
+tasks.register('fuzzMandateEncoding', Test) {
+    group = 'verification'
+    description = 'Runs the coverage-guided Jazzer target for mandate token encodings.'
+    outputs.upToDateWhen { false }
+
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform()
+    filter {
+        includeTestsMatching 'org.exploit.keeper.mandate.fuzz.MandateEncodingFuzzTest'
+    }
+    environment 'JAZZER_FUZZ', '1'
+    systemProperty 'jazzer.max_duration', providers.gradleProperty('keeper.fuzz.duration').getOrElse('30s')
 }

@@ -13,6 +13,8 @@ repositories {
 
 dependencies {
     testImplementation 'org.jetbrains.kotlin:kotlin-test'
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.14.3'
+    testImplementation(project(':'))
     compileOnly(project(':'))
 
     kapt project(':build-tools:helidon-codegen')
