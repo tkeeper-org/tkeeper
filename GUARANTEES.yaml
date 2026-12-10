@@ -8,16 +8,18 @@ guarantees:
   - id: G-AUTH-PUBLIC
     title: Public API requests are authenticated before any protected effect
     claim: >
-      A public request reaches a protected operation only with a valid JWT from a configured
-      issuer: signature under a key from the issuer's JSON Web Key Set, matching kid, audience,
-      lifetime and subject, and an iss equal to the configured issuer. Startup refuses a
-      single-issuer configuration or an issuer entry without a non-blank issuer. JWT mode refuses
-      bearer tokens over plaintext, and startup refuses JWT without public TLS. A rejected request
-      has no effect and receives an error without token material. Released editions do not
-      contain the development token provider (G-RELEASE). A failed key set refresh keeps the last
-      known good keys for at most jwks-max-age (default 24 hours, greater than the refresh
-      interval and at most 7 days, checked at startup); after that every token from that issuer
-      is rejected until a refresh succeeds.
+      For primary authentication in JWT mode, TKeeper verifies the signature with a key matching
+      `kid` in the configured issuer's JSON Web Key Set. The `iss` claim must match that issuer.
+      TKeeper also validates the audience, lifetime, subject that is neither empty nor whitespace,
+      and any configured required claims. Both the single-issuer configuration and each entry in
+      `auth.jwt.issuers` require an `issuer` that is neither empty nor whitespace. Startup
+      requires public TLS in JWT mode, and the server rejects bearer tokens over plaintext.
+      Requests with duplicate or competing authentication credentials are rejected. Failed
+      authentication blocks the protected operation and returns an error without token material.
+      Released editions exclude the development token provider (G-RELEASE). If refresh fails,
+      TKeeper uses the last successful key set until it exceeds `jwks-max-age`. The default is 24
+      hours. Startup requires an age limit longer than the refresh interval and at most 7 days.
+      After expiry, the issuer's tokens are rejected until refresh succeeds.
     threats: [T-1]
     scope:
       - src/main/*/org/exploit/keeper/service/auth/**
@@ -78,14 +80,15 @@ guarantees:
   - id: G-QJWT
     title: qjwt verifies tokens and key sets within fixed bounds
     claim: >
-      qjwt accepts a token only when the signature verifies under a key whose type and algorithm
-      match the header, and the claims satisfy the configured policy; issuer and audience are
-      checked when the policy sets them. Remote key sets are fetched only over HTTPS without
-      redirects; local key set files are accepted. Body size, JSON depth and number precision are
-      bounded. The cache keeps one snapshot and replaces it only after a successful refresh. A
-      snapshot older than the configured maximum age, which must exceed the refresh interval and
-      be at most 7 days, yields an empty key set, so every token is rejected until a refresh
-      succeeds. Malformed input fails with a controlled error and does not change cached keys.
+      `qjwt` accepts a token only if its signature verifies with a key matching `kid`, the header
+      algorithm matches the key's type and algorithm, and the claims meet the configured policy.
+      The verifier checks issuer and audience when the policy specifies them. The loader accepts
+      local key set files and fetches remote key sets only over HTTPS, without following
+      redirects. Token and key set parsers limit input size, JSON depth, and numeric precision. A
+      successful refresh replaces the cache's sole snapshot. Malformed input returns a controlled
+      error and leaves cached keys unchanged. The maximum snapshot age must exceed the refresh
+      interval and be at most 7 days. After the snapshot exceeds that age, verification uses an
+      empty key set until a refresh succeeds.
     threats: [T-1]
     scope:
       - libs/qjwt/src/main/**
@@ -125,19 +128,20 @@ guarantees:
   - id: G-AUTHZ-PERMISSION
     title: Every operation entrance enforces its permission
     claim: >
-      Every public and peer route checks the permission of the authenticated actor before the
-      operation runs. Key-scoped permissions name the exact key; key generation
-      (tkeeper.dkg.create, rotate, refresh) and tkeeper.storage.write are not tied to a key.
-      Owner-scoped, protected-read, maintenance and dealer-import permissions are independent:
-      one does not imply another. For grant-bound operations a rejected request changes no key
-      state and consumes no nonce; the denial is audited and returns no secret material.
-      Forwarded actor credentials are honored only by internal entrypoints that enforce the same
-      permissions, within the issuer limit. Routes that check no permission are the
-      unauthenticated probes (ping, auth config, health, ready), public metadata (peer ID,
-      config, capabilities, system status, integrity verification), caller-scoped reads (me and
-      the identity list, filtered by tkeeper.key.<id>.sign), WebAuthn registration finish, which
-      its invitation authorizes, and peer metadata and protocol-round routes, which receive no
-      actor permissions.
+      Public and peer routes that require an actor permission check it before running the
+      operation. Key-scoped permissions specify the exact key. The permissions
+      `tkeeper.dkg.create`, `tkeeper.dkg.rotate`, `tkeeper.dkg.refresh`, and
+      `tkeeper.storage.write` apply across keys. Owner-scoped, protected-read, maintenance, and
+      dealer-import permissions are independent. If a grant-bound operation is denied, the key
+      state and nonce remain unchanged. When auditing applies, TKeeper records the denial. The
+      error response omits secret material. An internal route that accepts forwarded actor
+      credentials enforces the same permissions within the issuer limit. Probes for ping, auth
+      config, health, and readiness are unauthenticated. The peer ID, config, capabilities, system
+      status, and integrity verification routes are exempt from the actor permission check. The
+      `me` endpoint identifies the authenticated caller, and the identity list includes only keys
+      for which the caller has `tkeeper.key.<id>.sign`. A WebAuthn invitation authorizes
+      registration finish. Peer metadata and protocol rounds use peer authentication without an
+      actor permission check.
     threats: [T-1, T-2]
     scope:
       - src/main/*/org/exploit/keeper/controller/**
@@ -216,15 +220,17 @@ guarantees:
   - id: G-PEER-TRANSPORT
     title: Peer traffic is authenticated and bound to the claimed peer
     claim: >
-      Outside dev mode, internal routes require TLS. With mTLS, a peer is accepted only with a
-      client certificate from the configured CA, the client-auth EKU and, when one is configured,
-      the SPKI pin for its peer id. Every internal request and authenticated response, except
-      /v1/health/** and /v1/integrity/publicKey, is signed and bound to peer id, nonce, request
-      hash, status and body; transport nonces are persisted. Without a configured pin, the first
-      identity key a peer presents with a valid boot proof is pinned in memory for the life of the
-      process. A CA-trusted certificate without a valid peer signature is rejected. Outbound peer
-      TLS rejects unknown CAs and hostname mismatch. A stalled peer cannot hold a request past
-      its deadline.
+      Outside development mode, internal routes require TLS. With mTLS, TKeeper requires a client
+      certificate from the configured CA, the client authentication EKU, and the matching SPKI pin
+      if one is configured for that peer. Except for `/v1/health/**` and
+      `/v1/integrity/publicKey`, requests and authenticated responses are signed. Request
+      signatures bind the sender and recipient, HTTP method and path, query, timestamp, nonce, and
+      body. When included, actor credentials and the operation ID are also bound. Response
+      signatures bind both peers, the request hash and nonce, and the status, `Content-Type`, and
+      body. TKeeper persists transport nonces. Without a configured pin, TKeeper pins the first
+      identity key presented with a valid boot proof for the lifetime of the process. A CA-trusted
+      certificate still requires a valid peer signature. Outbound TLS rejects unknown CAs and
+      hostname mismatches. Requests to a stalled peer time out at their deadline.
     threats: [T-1, T-7]
     scope:
       - src/main/*/org/exploit/keeper/service/tls/**
@@ -286,20 +292,20 @@ guarantees:
   - id: G-HTTP-INGRESS
     title: HTTP input is bounded and errors do not disclose internals
     claim: >
-      The server bounds request body size, read budget and body deadline before the body is
-      materialized; slow senders cannot hold a worker past the deadline. Typed query and header
-      parsers validate before use. Every query parameter read on a public or peer route is
-      validated before any store write or peer call: key IDs, session IDs and key generations on
-      peer routes use the shared validators, and a malformed value answers
-      INVALID_QUERY_PARAMETER; an expiration
-      cursor must be an index key of the requested type and never starts before the requested
-      window, and the public-key tweak is validated before the key is read. A peer call that
-      cannot reach its peers reports them as unavailable. An empty request to an internal route
-      never answers 500. Errors are returned as {code, details}
-      without stack traces, secrets or internal state; a body that fails to parse returns INVALID_REQUEST_BODY without
-      parser text. Exception messages, logs and error telemetry contain no secret values. Sensitive
-      response buffers are cleared after writing. The identity catalog page size bounds the
-      response; the inventory scan for visible keys is not bounded by the page size.
+      Before materializing the request body, the server applies the size and read limits and
+      enforces the read deadline. A slow sender cannot keep the body handler waiting beyond that
+      deadline. Typed query and header parsers validate values before use. Public and peer routes
+      validate query parameters before any store write or peer call. Shared validators check key
+      IDs, session IDs, and generations on peer routes and reject malformed values with
+      `INVALID_QUERY_PARAMETER`. Expiration cursors must use an index key of the requested type
+      and must start at or after the beginning of the requested window. The public key endpoint
+      validates the tweak before reading the key. TKeeper identifies the affected peers when a
+      connection fails or times out. Sending an empty request to an internal route does not itself
+      produce HTTP 500. Error responses include `code` and `details` while withholding stack
+      traces, secrets, and internal state. A malformed body returns `INVALID_REQUEST_BODY` without
+      parser text. Exception messages, logs, and error telemetry exclude secret values. The server
+      clears sensitive response buffers after writing. Page size caps the identity catalog
+      response while the inventory scans for visible keys without a page-size bound.
     threats: [T-1]
     scope:
       - src/main/*/org/exploit/keeper/server/**
@@ -366,13 +372,14 @@ guarantees:
   - id: G-AUTHORITY-BINDING
     title: A key signs only under its own pinned authorities
     claim: >
-      A key uses either the exclusive arbitrary authority or concrete authorities, never both, and a
-      concrete key cannot be changed to arbitrary. Concrete authorities are loaded only from allowed
-      registries by digest-pinned reference; the authority id is validated and stored with the
-      reference; duplicate ids on one key are rejected. Every peer resolves the authority from its
-      own key metadata, so an authority removed, swapped or injected on one peer cannot authorize a
-      different command at threshold. For EVM transactions and custom typed data the policy does not
-      see the signing tweak; approvals and grants bind the tweak when those controls apply.
+      A key uses the arbitrary authority exclusively or a set of concrete authorities. TKeeper
+      rejects a transition from concrete authorities to arbitrary. TKeeper loads concrete
+      authorities from allowed registries using digest-pinned references. Each reference stores
+      the validated authority ID. TKeeper rejects duplicate IDs on the same key. Each signing peer
+      resolves the authority from its local key metadata. Removing, replacing, or injecting an
+      authority on one peer cannot authorize a different command at threshold. EVM transaction and
+      custom typed data policies evaluate the input without the signing tweak. Approvals and
+      grants bind the tweak when those controls apply.
     threats: [T-3, T-4, T-8]
     scope:
       - src/main/*/org/exploit/keeper/service/authority/**
@@ -414,14 +421,14 @@ guarantees:
   - id: G-INTENT-BINDING
     title: Policy evaluates exactly the command that is signed
     claim: >
-      A typed command is deserialized once; approvals and grants refer to its operation hash. The
-      artifact is decoded separately for the policy, for the signing bytes and for verify; the
-      policy and the signer decode the same artifact bytes with the same strict decoder, and the
-      signed bytes are the raw input or a canonical re-encoding checked against it. The policy
-      runs on every peer before that peer builds its signing bytes. Peers receive the canonical
-      form of custom typed data. Typed-intent mutation, precision loss and schema-incompatible
-      fields are rejected before policy evaluation. Mapper configuration is identical on every
-      path that reads a command.
+      TKeeper deserializes a typed command once and uses its operation hash for approvals and
+      grants. Policy evaluation, signing, and verification decode the artifact separately. Policy
+      and signing use the same strict decoder on the same artifact bytes. The signer uses those
+      bytes directly or a canonical re-encoding checked against them. Each peer evaluates policy
+      before building its signing bytes. Peers receive custom typed data in canonical form.
+      TKeeper rejects typed-intent mutation, precision loss, and fields that violate the schema
+      before evaluating policy. The mapper configuration is the same on each path that reads a
+      command.
     threats: [T-5, T-17]
     scope:
       - src/main/*/org/exploit/keeper/service/command/**
@@ -464,13 +471,14 @@ guarantees:
   - id: G-PDP
     title: External policy decisions fail closed
     claim: >
-      When an external policy decision point is configured, an operation proceeds only on an
-      explicit {"allow": true} from an HTTPS endpoint whose DNS hostname matches an allowed
-      origin, exactly or by a one-label wildcard, over TLS with hostname verification. The
-      hostname is matched, not the address it resolves to. System and environment proxies are not
-      used; an operator-configured proxy is, and a failed CONNECT does not fall back to a direct
-      connection. Redirects, timeouts, exceeded capacity or response size, and any other response
-      deny the operation.
+      When a policy calls an external policy decision point, TKeeper requires HTTPS with hostname
+      verification and an allowed origin. The origin matches by port and DNS hostname, either
+      exactly or with a one-label wildcard. TKeeper accepts a decision only from HTTP 200 with a
+      JSON object whose only field is the Boolean `allow`. The policy evaluates that Boolean as
+      part of its rules. TKeeper uses a proxy only when the operator configures one. If its
+      `CONNECT` fails, the operation is denied without a direct retry. TKeeper stops evaluating
+      the policy if the endpoint redirects, the deadline expires, a capacity or response size
+      limit is exceeded, or the reply is invalid.
     threats: [T-5]
     scope:
       - src/main/*/org/exploit/keeper/service/pdp/**
@@ -505,14 +513,15 @@ guarantees:
   - id: G-FOUR-EYE
     title: Four-eye approvals bind to the operation and cannot be replayed
     claim: >
-      Under a STRICT four-eye policy, sign, rotate, refresh and destroy run only after the
-      required approvers sign the operation hash; under LENIENT, lifecycle operations require
-      approvals and signing does not. Every follower peer enforces the key policy from its own
-      state, so a policy deleted or expired on the coordinator still blocks at peers. Coordinator
-      nonces are single-use inside the admission transaction. Followers check the stated keeper,
-      the nonce and the expiry, and accept one approval bundle per (keeper, nonce) for at most
-      approval.maxAttempts attempts, so the same approved operation runs at most that many times;
-      substitution fails. Expired approvals and approval timestamps in the future are rejected.
+      A `STRICT` four-eye policy requires the configured number of valid approvals bound to the
+      operation hash for signing, rotation, refresh, and destroy. A `LENIENT` key policy requires
+      these approvals for lifecycle operations and skips the key policy's approval check for
+      signing. Each follower checks its local policy, including when the coordinator's policy is
+      missing or expired. Admission consumes a coordinator nonce once in the transaction.
+      Followers verify the keeper, nonce, and expiry. Each follower rejects repeated attempt IDs
+      and caps attempts per keeper and approval nonce at `keeper.approval.max-attempts`. Changing
+      the approved operation invalidates the approvals. Expired approvals and timestamps in the
+      future are rejected.
     threats: [T-6]
     scope:
       - src/main/*/org/exploit/keeper/service/approval/**
@@ -559,12 +568,14 @@ guarantees:
   - id: G-APPROVER-REGISTRY
     title: The approver registry changes only through authorized, replicated commits
     claim: >
-      Approvers are added or changed only with the registry permissions, by exact reference;
-      there is no remove operation. WebAuthn enrollment starts from an invitation that expires and
-      is single-use, and the invitation authorizes finish: finish checks no permission, a replay
-      of the committed response is idempotent and a different response is rejected. Peers
-      validate each change and commit it with a durable commit certificate; races, substitution
-      and writer failure leave the registry consistent on every peer.
+      Registry permissions authorize adding or updating an approver by exact reference. The
+      registry has no removal operation. WebAuthn registration starts with an expiring, single-use
+      invitation. An authenticated caller can use the invitation to finish registration without a
+      registry permission. Repeating the committed response is idempotent. A different response is
+      rejected. Before applying a change, each peer verifies a commit certificate containing a
+      receipt from each participant. Durable receipts and queued commits let peers finish
+      replication after a writer failure. Racing or substituted changes cannot apply without a
+      valid certificate.
     threats: [T-2, T-6]
     scope:
       - src/main/*/org/exploit/keeper/service/approver/**
@@ -610,12 +621,12 @@ guarantees:
   - id: G-GRANT-BINDING
     title: Grants authorize only the operation they were issued for
     claim: >
-      A grant is bound to actor, key and operation: the binding hashes the operation type, key id
-      and operation body. The guard chain checks the bound permission, then the coordinator, then
-      the provider's operation check, and rejects grants used for another operation or key and
-      grants from a disabled provider. Generation binding and replay detection are defined by the
-      provider; the mandate provider binds DKG and sign mandates to a key generation and rejects
-      reuse (G-MANDATE).
+      A grant binds an actor to one key and operation. The operation hash covers the operation
+      type, key ID, and body. The guard checks the permission first, then the coordinator and the
+      provider's operation check. TKeeper rejects mismatched operations or keys and grants from
+      providers that are turned off. The provider defines generation binding and replay detection.
+      The mandate provider binds DKG and signing mandates to a generation and rejects repeated
+      launches and attempt IDs (G-MANDATE).
     threats: [T-2, T-17]
     scope:
       - src/main/*/org/exploit/keeper/service/grant/**
@@ -651,14 +662,14 @@ guarantees:
   - id: G-PROTO-ECC-DKG
     title: ECC key generation produces consistent shares without a single holder
     claim: >
-      Threshold ECC DKG completes only when every contribution and commitment verifies; the full
-      private key never exists on one peer. A refresh contribution must commit to zero, so a
-      refresh cannot change the public key. Before computing, the coordinator collects each
-      peer's digest of all commitments it received, bound to key, attempt, generation, algorithm
-      and mode, and every peer checks it against its own; a mismatch aborts the attempt with
-      nothing stored. Transitions out of order and replayed messages are rejected without ending
-      the attempt. Authorization is checked before any round starts, including under concurrent
-      requests.
+      Threshold ECC DKG requires valid contributions and commitments from each participant. Each
+      peer generates its share without assembling the full private key. A refresh contribution
+      commits to zero, which preserves the public key. Before computation, the coordinator
+      collects each peer's digest of the commitments it received. The digest is bound to the key,
+      attempt, generation, algorithm, and mode. Each peer compares the collected digests with its
+      own. A mismatch aborts the attempt before any generation is stored. Peers reject replayed
+      and out-of-order messages without ending the attempt. Authorization precedes every round
+      even when requests are concurrent.
     threats: [T-7, T-13]
     scope:
       - platform-ecc/src/main/**/keygen/**
@@ -703,21 +714,19 @@ guarantees:
   - id: G-PROTO-FROST
     title: FROST signing accepts only valid, fresh contributions
     claim: >
-      A FROST signature (Schnorr, BIP-340, Taproot, Ed25519, P-256) is produced only from a valid
-      signer set containing the local peer and valid commitments and shares. Invalid proofs,
-      changed commitments or shares, duplicate or missing contributions, cross-context replay and
-      reuse of consumed nonces are rejected. The coordinator collects one commitment from each
-      signer and sends the same commitment list to every signer; signers do not collect
-      commitments from each other. A signer accepts the list only when it holds exactly the
-      signing participants once each and carries the signer's own commitment unchanged, and
-      verifies every proof of possession before it computes its share from that list. The
-      coordinator verifies the list before sending it and attributes the owner of an invalid
-      commitment; a signer that rejects the verified list is attributed itself. Imposters are
-      decided by the coordinator's own verification of commitments, list answers and shares, not
-      by accusations in a participant's report; unreachable peers are reported as unavailable.
-      Both are excluded on retry. An honest threshold still signs when one peer's share is
-      corrupted or one peer equivocates its commitment. Process-local session state does not
-      survive a restart.
+      FROST signing for Schnorr, BIP-340, Taproot, Ed25519, and P-256 requires a valid signer set
+      that includes the local peer. Invalid proofs, changed commitments or shares, duplicate or
+      missing contributions, cross-context replays, and reuse of consumed nonces are rejected. The
+      coordinator collects one commitment per signer and distributes one list to all signers.
+      Signers receive the commitment list only from the coordinator. The list must contain exactly
+      one commitment per participant, including the signer's own unchanged commitment. Each signer
+      verifies every proof of possession before computing a share. The coordinator verifies the
+      list before sending it and attributes an invalid commitment to its sender. A signer that
+      rejects the verified list is itself identified as an imposter. The coordinator uses its own
+      checks of commitments, list responses, and shares to identify imposters. Unreachable peers
+      are reported as unavailable. The coordinator excludes both groups on retry. A quorum of
+      honest peers can still sign if one peer supplies a corrupted share or presents inconsistent
+      commitments. Restarting a peer clears its in-memory session state.
     threats: [T-7]
     scope:
       - platform-ecc/src/main/**/signer/frost/**
@@ -767,13 +776,13 @@ guarantees:
   - id: G-PROTO-GG20
     title: GG20 signing rejects malicious MtA and Paillier input
     claim: >
-      GG20 ECDSA (secp256k1, P-256) signs only from a valid signer set. Invalid Paillier moduli,
-      generators and ciphertexts, and mutated or truncated range, biprime and no-small-factor
-      proofs from the initiator are rejected and reported. Respondent MtA results that the
-      initiator rejects are attributed to their sender, and the session is cleaned and
-      restarted. Imposter lists reported by a participant are taken from that participant's
-      report. An honest threshold still signs when one peer's share is corrupted. Where the
-      sender cannot be identified, signing still fails safe and returns no signature.
+      GG20 ECDSA on secp256k1 and P-256 requires a valid signer set. The protocol rejects and
+      reports invalid Paillier moduli, generators, and ciphertexts and altered or truncated range,
+      biprime, and no-small-factor proofs from the initiator. When the initiator rejects a
+      respondent's MtA result, it identifies the sender, closes the session, and retries. Imposter
+      lists from a participant are accepted as that participant's report. A quorum of honest peers
+      can still sign if one peer supplies a corrupted share. An invalid result with an unknown
+      sender fails without returning a signature.
     threats: [T-7]
     scope:
       - platform-ecc/src/main/**/signer/gg20/**
@@ -806,11 +815,12 @@ guarantees:
   - id: G-PROTO-MLDSA-DKG
     title: ML-DSA key generation completes only from valid rounds
     claim: >
-      Threshold and mono ML-DSA key generation complete only from valid round messages in order;
-      round-4 transcripts are signed and compared across peers. Sequential replays and wrong-phase
-      messages are rejected without ending the attempt, and among concurrent deliveries exactly
-      one succeeds. Refresh keeps the existing share and runs no rounds. Peer initialization
-      requires its permission.
+      Threshold ML-DSA key generation requires valid round messages in order. Mono mode generates
+      the key pair locally. Peers sign and compare the round 4 transcripts. Sequential replays and
+      wrong-phase messages are rejected without ending the attempt. For concurrent deliveries of a
+      valid round message, only one succeeds. Refresh skips DKG rounds in both modes. It retains
+      the existing key material in mono mode and the existing share in threshold mode. Peer
+      initialization requires its permission.
     threats: [T-7, T-13]
     scope:
       - platform-pqc/src/main/**/keygen/**
@@ -844,13 +854,14 @@ guarantees:
   - id: G-PROTO-MLDSA-SIGN
     title: Threshold ML-DSA signing fails closed and is bounded
     claim: >
-      Threshold ML-DSA-44/65/87 signatures are produced only from matching commitments and reveals
-      of a valid quorum for the same key. Changed or truncated commitments and reveals, invalid
-      round senders, opening mismatch and reuse of consumed round state are rejected. A round that
-      does not produce a valid signature is retried without attributing a peer, so a peer with
-      tampered public side state consumes rounds but cannot contribute to a signature. Each retry
-      uses fresh state and randomness, and keeper.session.mldsa.max-rounds bounds the attempts;
-      exhaustion returns SESSION_MAX_ROUNDS_EXCEEDED and no signature.
+      Threshold ML-DSA-44, ML-DSA-65, and ML-DSA-87 signatures require matching commitments and
+      reveals from a valid quorum for the same key. Peers reject changed or truncated commitments
+      and reveals, invalid senders, mismatched openings, and reuse of consumed round state. A
+      round that fails to produce a valid signature is retried without identifying a peer at
+      fault. Tampered public data on a peer can cause retries but cannot contribute to a valid
+      signature. Each retry uses fresh state and randomness. `keeper.session.mldsa.max-rounds`
+      caps the number of attempts. Once the cap is reached, TKeeper returns
+      `SESSION_MAX_ROUNDS_EXCEEDED` without a signature.
     threats: [T-7, T-15]
     scope:
       - platform-pqc/src/main/**/signer/**
@@ -895,14 +906,13 @@ guarantees:
   - id: G-SIGNING-SESSION
     title: Signing sessions are one-shot, isolated and bounded in time
     claim: >
-      A session id creates at most one live session per peer; duplicates receive
-      SESSION_ALREADY_EXISTS. After a session expires or the keeper restarts, the id can be used
-      again. Session values are operation-scoped and consumed once; closing a session revokes each
-      value once and the map rejects restoration. When local initialization of a FROST or GG20
-      session fails, peers already initialized for it are cleaned up. Sessions expire after an
-      idle period; access
-      extends the period. Parallel peer tasks run on virtual threads without a concurrency bound,
-      and on failure the call waits for every started task without cancelling it.
+      Each peer allows one live session per ID. A duplicate receives `SESSION_ALREADY_EXISTS`. The
+      peer can reuse an ID after expiry or restart. Session values belong to one operation and can
+      be consumed only once. Closing the session revokes each value once, and the map rejects
+      restoration. If local FROST or GG20 session initialization fails, the coordinator cleans up
+      the peers it already initialized. Sessions expire after an idle period, which resets on
+      access. Parallel peer tasks run on virtual threads without a concurrency limit. On failure,
+      the call waits for all started tasks to finish without canceling them.
     threats: [T-7, T-15]
     scope:
       - src/main/*/org/exploit/keeper/service/signature/**
@@ -941,12 +951,12 @@ guarantees:
   - id: G-SIGNATURE-OUTPUT
     title: Returned signatures verify and verification rejects mutations
     claim: >
-      A signature returned by Keeper verifies under the key's public key for the requested scheme
-      and tweak. The sign path does not verify before returning, so this rests on the protocol
-      entries. Signature verification rejects modified signatures, other payloads, signatures
-      from another key, invalid encodings and unsupported scheme, curve or tweak combinations.
-      ECDSA, BIP340 and Taproot signing, mono and threshold, accept only 32-byte messages and
-      reject any other length with INVALID_PAYLOAD before a signer or peer round runs.
+      A signature returned by TKeeper verifies with the public key for the requested scheme and
+      tweak. The signing protocols provide this property without a separate verification step
+      before returning. Verification rejects modified signatures, signatures for other payloads or
+      keys, invalid encodings, and unsupported combinations of scheme, curve, or tweak. Mono and
+      threshold signing for ECDSA, BIP-340, and Taproot requires a 32-byte message. A message of
+      any other length returns `INVALID_PAYLOAD` before a signer or peer round runs.
     threats: [T-5, T-17]
     scope:
       - platform-ecc/src/main/**/verifier/**
@@ -995,17 +1005,17 @@ guarantees:
   - id: G-SEALED-STATE
     title: A sealed keeper refuses protected operations
     claim: >
-      Until unsealed, the keeper holds no KEK or DEK and every protected key operation fails with
-      KEEPER_SEALED. Auth config, capabilities, me, system and audit-sink reads answer while
-      sealed; system and audit-sink reads require their permissions and an initialized keeper
-      (G-CONTROL-PLANE). Ping, peer ID, config, system status, health and readiness probes and
-      the init, unseal and seal routes also answer while sealed; every other public and peer
-      route, including the platform-pqc, recovery, mandate, ECIES and dry-run routes, returns
-      KEEPER_SEALED. An unseal request with reset restarts unseal progress only while sealed and
-      cannot seal a running keeper; sealing requires tkeeper.system.seal. Unseal succeeds only
-      with valid Shamir shares, PGP-wrapped custodian shares or the configured HSM or cloud KMS. Initialization rejects
-      insufficient, duplicated, revoked or secret PGP keys without initializing, and a second
-      initialization is rejected.
+      A sealed keeper retains neither the KEK nor the DEK in memory and rejects protected key
+      operations with `KEEPER_SEALED`. Auth config, capabilities, and `me` remain available.
+      System and audit-sink reads remain available after initialization and require their
+      permissions (G-CONTROL-PLANE). Ping, peer ID, config, system status, health, readiness,
+      init, unseal, and seal are also available while sealed. Other public and peer routes return
+      `KEEPER_SEALED`, including routes for `platform-pqc`, recovery, mandates, ECIES, and dry
+      run. The unseal `reset` option restarts an unseal in progress only while sealed. Sealing a
+      running keeper requires `tkeeper.system.seal`. Unseal requires valid Shamir shares,
+      PGP-wrapped custodian shares, or a successful response from the configured HSM or cloud KMS.
+      Initialization rejects insufficient, duplicate, revoked, or secret PGP keys before changing
+      state. TKeeper rejects a second initialization.
     threats: [T-10]
     scope:
       - src/main/*/org/exploit/keeper/service/seal/**
@@ -1046,12 +1056,12 @@ guarantees:
   - id: G-SEAL-CLOUD
     title: Cloud KMS seal providers fail closed
     claim: >
-      AWS KMS and Google Cloud KMS providers resolve credentials only when unsealing, keep no KEK
-      while sealed, accept only well-formed KMS responses, and fail unseal on any KMS error. AWS
-      encrypt and decrypt responses must name the configured key, given as key id, key ARN, alias
-      or alias ARN; on a mismatch decrypted bytes are cleared and not returned. Google encrypt
-      responses must name the configured key, and decrypt plaintext must match its CRC and be
-      non-empty and within the size bound.
+      The AWS KMS and Google KMS seal providers resolve credentials only during unseal and retain
+      the KEK only while unsealed. They require well-formed responses and fail unseal on KMS
+      errors. The key returned by AWS in encrypt and decrypt responses must match the configured
+      key ID, key ARN, alias, or alias ARN. TKeeper clears decrypted bytes on a mismatch before
+      returning an error. For Google KMS, the encrypt response must identify the configured key.
+      Decrypt requires nonempty plaintext within the size limit and a matching CRC.
     threats: [T-10]
     scope:
       - features/seal-aws/src/main/**
@@ -1087,18 +1097,18 @@ guarantees:
   - id: G-STORAGE
     title: Stored key material is encrypted and tamper-evident
     claim: >
-      Key material is stored under DEK/KEK envelope encryption. A MAC binds each protected
-      record to its column family and record id, and signed records bind generations to their
-      location. Relocated or tampered records, a generation pointer rolled back while a newer
-      active generation exists, and mixed legacy and signed storage fail closed without
-      fallback. A peer does not detect a restored older authenticated copy of its own records or
-      database; rollback is bounded by the threshold instead. A peer rolled back alone keeps an
-      older generation that the others refuse to sign at (KeyTimePolicyControl, G-FOUR-EYE) and
-      is rebuilt by share recovery (G-RECOVERY). Returning the cluster to an older generation
-      requires rolling back t peers, or a majority of peers, which consistency repair follows. A
-      majority smaller than t still exceeds the n - t fault tolerance, so both cases are outside
-      the threshold model. Migration from earlier formats verifies every record and leaves the
-      node sealed on failure; later unseals use the committed migration id.
+      Stored key material uses DEK and KEK envelope encryption. A MAC binds each protected record
+      to its column family and record ID. Signed records also bind generations to their location.
+      TKeeper rejects relocated or altered records, mixed legacy and signed storage, and a
+      generation pointer older than an active record in the same store. These failures have no
+      fallback. A coherent restore of older authenticated records at their original locations can
+      pass the local checks. A peer only signs at its own active generation. A request to sign at
+      an older generation fails without a quorum at that generation. In threshold mode, signing
+      requires `t` matching peers. Consistency repair uses a strict majority of version reports to
+      decide whether to roll back a newer active generation (G-CONSISTENCY). Both counts exceed `n
+      - t` only when `t` is a strict majority. Share recovery can rebuild the rolled-back peer
+      (G-RECOVERY). Migration verifies every record and leaves the peer sealed if it fails.
+      Subsequent unseals use the committed migration ID.
     threats: [T-9]
     scope:
       - src/main/*/org/exploit/keeper/service/db/**
@@ -1149,19 +1159,29 @@ guarantees:
   - id: G-CONSISTENCY
     title: Cross-peer consistency repair never invents key state
     claim: >
-      Consistency checks compare key generation numbers across peers and detect keys missing on a
-      peer; deleted active material and tampered metadata are reported by the inventory. Repair
-      never creates key material: it promotes an existing pending generation, including after a
-      crash that follows compute, and rolls back only when every peer answers and a majority
-      agrees on the version. A peer applies sync and pending-drop requests from the coordinator
-      without asking other peers. Generations with equal numbers and different content are not
-      compared.
+      Consistency checks compare generation numbers across peers and detect missing keys. The
+      inventory reports missing active key material and altered metadata. Before applying sync,
+      pending cleanup, or rollback, a peer reads its local active and pending generation numbers
+      and requests the same from every other configured peer. If a response is missing, the
+      versions rule out the requested change, or the local version changes before the transaction,
+      that peer leaves its key state unchanged. Sync promotes only the highest reported
+      generation. It requires existing local pending material and a report from each peer listing
+      that generation as active or pending. Repeating sync at the common active generation can
+      reconcile local state. Pending cleanup requires a local active generation and a pending
+      generation newer than the active generation reported by a strict majority. Cleanup also
+      requires all reported active generations to be at or below that majority's generation and a
+      verdict of `OK` or `ROTATE_NEEDED`. Rollback requires `ROTATE_NEEDED` and a local active
+      generation newer than the one a strict majority reports. Repair uses only key material
+      already in storage. Peers compare generation numbers without comparing the contents of
+      matching generations.
     threats: [T-9, T-13]
     scope:
       - src/main/*/org/exploit/keeper/service/consistency/**
       - platform-ecc/src/main/**/consistency/**
       - platform-pqc/src/main/**/consistency/**
-    enforcement: Consistency service on the coordinator with per-peer verification.
+    enforcement: >
+      Each peer validates the requested change against its own version reads under the local
+      key lifecycle lock and rechecks its local version inside the write transaction.
     checks:
       functional:
         status: covered
@@ -1169,6 +1189,7 @@ guarantees:
           - integration-tests/functional:FailureInjectionTests#consistencyFixPromotesDemotedPendingGeneration
           - integration-tests/functional:FailureInjectionTests#consistencyFixPromotesPendingWhenActiveIsMissing
           - integration-tests/functional:FailureInjectionTests#pqcConsistencyFixPromotesDemotedPendingGeneration
+          - integration-tests/functional:ConsistencyRollbackTests#uniformActiveGenerationRejectsSyncAndAllowsPendingCleanup
           - integration-tests/functional:InventoryIndexTest
       security:
         status: covered
@@ -1178,6 +1199,11 @@ guarantees:
           - integration-tests/functional:FailureInjectionTests#tamperedMetadataIsVisibleInInventory
           - integration-tests/functional:ConsistencyRollbackTests
           - integration-tests/functional:FailureInjectionTests#tamperedVersionedMetadataDontBlockLocalVerify
+          - tkeeper:ConsistencyRepairSequenceTest#peer requires every version response and can retry a valid repair
+          - tkeeper:ConsistencyRepairSequenceTest#peer rejects a different generation even when repair is possible
+          - tkeeper:ConsistencyRepairSequenceTest#peer rejects repair when its local version changed during the reads
+          - tkeeper:ConsistencyRepairSequenceTest#rollback preserves pending material that becomes syncable afterward
+          - tkeeper:ConsistencyRepairSequenceTest#cleanup preserves the only pending generation on a peer without an active key
       fuzz:
         status: covered
         evidence:
@@ -1185,22 +1211,22 @@ guarantees:
           - tkeeper:ConsistencyRepairSequenceTest
 
   - id: G-KEY-LIFECYCLE
-    title: Key lifecycle operations are atomic and cannot weaken policy
+    title: Key lifecycle operations enforce generation and policy checks
     claim: >
-      Refresh, rotation and promotion run under per-key locks acquired in sorted order; conflicting
-      mutations are serialized without deadlock, and a failure releases every lock it holds.
-      Destroy does not take the lifecycle locks.
-      A peer destroys only a generation older than its active one, at least two older in threshold
-      mode, and rejects destroy with DESTROY_FORBIDDEN while a pending generation exists, checked
-      again inside the commit transaction. There is no disable operation, and expiry lists
-      keys without changing them. A pending transaction is invisible to new attempts until
-      commit, and a failed one rolls back. Live attempts block local repair before storage is
-      touched. A partial destroy reports a warning only when fewer than threshold shares remain.
-      Destroyed generations are deleted from storage and cannot be read through Keeper; their
-      encrypted bytes remain in storage files until compaction. A lifecycle operation changes the
-      key's policy or authority only with approvals under the current policy, and a concrete
-      authority cannot become arbitrary. A key disabled on one peer by failure injection does not
-      stop a healthy threshold.
+      Refresh, rotation, and promotion serialize conflicting mutations with per-key locks acquired
+      in sorted order. A failure releases every lock the operation holds. Destroy does not acquire
+      the lifecycle locks. In mono mode a peer destroys only a generation older than its active
+      one. In threshold mode the generation must be at least two older. A pending generation
+      causes `DESTROY_FORBIDDEN`, including when the commit transaction checks again. An
+      in-progress transaction is invisible to new attempts until it commits. TKeeper rolls back
+      failed transactions. An active DKG attempt blocks local repair writes. Partial destroy
+      reports `WARNING` only when fewer than the threshold number of shares remain. Once
+      destroyed, the generation is unavailable through TKeeper. Encrypted bytes may remain in
+      storage files until compaction. Lifecycle changes to policy or authority enforce any
+      approvals required by the current policy. A concrete authority cannot become arbitrary. The
+      expiry operation only lists keys, and the API has no operation to turn a key off. Turning
+      off the key on one peer through failure injection leaves signing available when the
+      remaining peers meet the threshold.
     threats: [T-8, T-13]
     scope:
       - src/main/*/org/exploit/keeper/service/key/**
@@ -1250,12 +1276,12 @@ guarantees:
   - id: G-DEALER-IMPORT
     title: Trusted dealer import is admitted, verified and recoverable
     claim: >
-      Importing a key through the trusted dealer requires the dealer-import permission. Concurrent
-      imports reserve a missing key exactly once; another import cannot roll back the winner or
-      overwrite an active generation. ECC and ML-DSA shares are verified against the dealer
-      commitments before they are stored; an ML-DSA share without commitments is rejected. An
-      interrupted import is recovered, and reverting an unsynced import deletes only its own
-      pending material.
+      Trusted dealer import requires the dealer-import permission. Concurrent imports reserve a
+      missing key only once. A competing import cannot roll back the committed import or overwrite
+      an active generation. TKeeper verifies each ECC or ML-DSA share against the dealer
+      commitments before storing it. An ML-DSA import must include those commitments. An
+      interrupted import can be recovered. Reverting an import that has not synchronized deletes
+      only its own pending material.
     threats: [T-12]
     scope:
       - src/main/*/org/exploit/keeper/service/dealer/**
@@ -1289,12 +1315,13 @@ guarantees:
   - id: G-RECOVERY
     title: Share recovery rebuilds damaged peers without exposing shares
     claim: >
-      Recovery endpoints exist only when the recovery module is selected. A damaged peer is
-      rebuilt from operator-selected helpers whose results agree; disagreement and invalid
-      helper contributions or partial shares fail with RECOVERY_FAILED or INVALID_SHARE before
-      writes, and a failure mid-transaction rolls back. ECC helper contributions are blinded
-      with fresh masks per session, and the signed session context prevents reuse across targets
-      or helper sets. Destroyed generations stay without secret material after recovery.
+      Recovery endpoints are available only with the recovery module. A damaged peer is rebuilt
+      from operator-selected helpers that agree on the key state. TKeeper returns
+      `RECOVERY_FAILED` or `INVALID_SHARE` before writing if helpers disagree or submit invalid
+      contributions or partial shares. A failure during the write transaction rolls back the
+      transaction. Each ECC recovery session uses fresh masks to blind the helpers' contributions.
+      The signed session context prevents reuse for a different target or helper set. Recovery
+      leaves secret material for destroyed generations absent.
     threats: [T-9, T-13]
     scope:
       - features/recovery/src/main/**
@@ -1331,13 +1358,12 @@ guarantees:
   - id: G-INTEGRITY-IDENTITY
     title: Keeper identity and integrity keys rotate without losing verifiability
     claim: >
-      The keeper identity and internal integrity keys authenticate peers and audit records.
-      Rotation requires its permission and is local to one keeper. It retains historical public
-      keys and deletes historical private keys from storage; their encrypted bytes remain in
-      storage files until compaction. Peers keep the identity key they pinned for the life of the
-      process, so after a rotation the other peers accept the new key once they restart; until
-      then they reject the rotated keeper's requests and responses. Verification requires
-      authentication but no additional permission.
+      Keeper identity and internal integrity keys authenticate peers and audit records. Rotation
+      requires its permission and changes keys on one peer. It retains historical public keys and
+      deletes the corresponding private keys from storage. Encrypted bytes can remain in storage
+      files until compaction. Other peers retain their pinned identity key for the lifetime of the
+      process. They reject requests and responses from the rotated keeper until they restart and
+      accept the new key. Verification requires authentication only.
     threats: [T-9, T-11]
     scope:
       - src/main/*/org/exploit/keeper/service/integrity/**
@@ -1366,11 +1392,11 @@ guarantees:
   - id: G-CONTROL-PLANE
     title: Control-plane reads expose only permitted public state
     claim: >
-      Asset inventory, identities and authority reads require their permissions and are refused
-      while sealed. System and audit-sink reads require their permissions and answer while sealed
-      once the keeper is initialized; capabilities, me and auth config also answer while sealed.
-      The identity catalog requires authentication and returns only keys the caller may sign
-      with. Responses contain public metadata only, never shares or secret material.
+      The asset inventory, identity catalog, and authority reads require their permissions and are
+      unavailable while sealed. The identity catalog requires authentication and lists only keys
+      the caller may sign with. System and audit-sink reads require their permissions and remain
+      available while sealed after initialization. Capabilities, `me`, and auth config also remain
+      available while sealed. Responses include public metadata only.
     threats: [T-2, T-14]
     scope:
       - src/main/*/org/exploit/keeper/service/plane/**
@@ -1457,10 +1483,10 @@ guarantees:
   - id: G-ENTROPY
     title: Randomness failures stop random output
     claim: >
-      The shared HMAC-DRBG passes known-answer tests at startup and hourly, reads every configured
-      entropy source, retries a temporary outage, and latches failure for the process lifetime
-      after a health error or a failed periodic test. No random output is produced after failure;
-      the process keeps running and readiness does not report DRBG health.
+      The shared HMAC-DRBG runs known-answer tests at startup and once an hour. It reads every
+      configured entropy source and retries a temporary outage. A health error or failed periodic
+      test stops random output for the rest of the process lifetime. The process continues
+      running, and readiness does not report DRBG health.
     threats: [T-19]
     scope:
       - src/main/*/org/exploit/keeper/service/entropy/**
@@ -1490,11 +1516,12 @@ guarantees:
   - id: G-TIMING
     title: Secret arithmetic runs in constant time
     claim: >
-      Secret scalar arithmetic, key tweaks and ML-DSA polynomial arithmetic use constant-time
-      routines. The one exception is GG20 Paillier: CRT residues in decryption and lcm(p - 1, q - 1)
-      in biprime proof generation are variable-time. This is an accepted risk (T-20): each
-      participant uses a fresh Paillier key per session, decrypts at most 2(t - 1) times with it,
-      and an observer on the same host sees only the total duration of each decryption.
+      Secret scalar arithmetic, key tweaks, and ML-DSA polynomial arithmetic use constant-time
+      routines. In GG20 Paillier, CRT residues in decryption and `lcm(p - 1, q - 1)` in biprime
+      proof generation use variable-time arithmetic. Each participant uses a fresh Paillier key
+      per session and decrypts at most `2(t - 1)` times with it. The timing assessment for T-20
+      assumes a passive observer on the same host who can measure only the total duration of each
+      decryption.
     threats: [T-20]
     scope:
       - platform-ecc/src/main/kotlin/org/exploit/keeper/platform/ecc/util/TKeeperTweak.kt
@@ -1525,10 +1552,10 @@ guarantees:
   - id: G-BUILD-PROTECTED-CALLS
     title: The build rejects unauthorized calls to protected operations
     claim: >
-      In the final JAR of every profile, request handlers cannot call operations reserved for their
-      authorizing services; key material reads and key state or approver registry writes are
-      limited to designated services. Service registry creation is limited to the bootstrap.
-      A violation fails the build.
+      The build checks protected calls in the final JAR for each profile. Request handlers cannot
+      call operations reserved for their authorizing services. Only designated services can read
+      key material or write key state or the approver registry. The build also restricts service
+      registry creation to bootstrap. A violation fails the build.
     threats: [T-21]
     scope:
       - buildSrc/src/jdk25/**
@@ -1564,9 +1591,9 @@ guarantees:
   - id: G-BUILD-COMPOSITION
     title: Each artifact contains exactly its profile
     claim: >
-      An artifact contains only the selected platforms and features plus their mandatory security
-      components. The service registry is generated at build time; runtime discovery and late
-      binding are off. Conflicting providers, missing required components and forbidden namespaces
+      The artifact contains only the selected platforms and features and their mandatory security
+      components. The build generates the service registry with runtime discovery and late binding
+      turned off. Conflicting providers, missing required components, and forbidden namespaces
       fail the build. The production image accepts only the verified production JAR.
     threats: [T-16, T-21]
     scope:
@@ -1603,10 +1630,10 @@ guarantees:
   - id: G-TEST-ISOLATION
     title: Test controls never reach a production artifact
     claim: >
-      Failure injection is present only in the integration artifact; the production profile
-      forbids its namespace. Development authentication and dry run are explicit features that
-      released editions do not contain: the edition check requires exactly the modules in
-      editions.json (G-RELEASE). The production image cannot opt into the integration profile.
+      Only the integration artifact includes failure injection. The build rejects its namespace in
+      the production profile. Development authentication and dry run are opt-in features. The
+      edition check requires the exact modules in `editions.json`, which excludes both from
+      released editions (G-RELEASE). The production image accepts only the production profile.
     threats: [T-16]
     scope:
       - build.gradle
@@ -1637,10 +1664,11 @@ guarantees:
   - id: G-NATIVE-INTEGRITY
     title: Only verified bundled native libraries are loaded
     claim: >
-      The build compiles SHA-256 digests of bundled native libraries for the artifact profile and
-      OS/CPU target. Startup extracts each library into a fresh temporary directory and loads it
-      only after its digest matches. A missing, tampered or undigested resource, an unsupported
-      platform, or a link failure is fatal and not retried; there is no system library fallback.
+      The build records SHA-256 digests of the bundled native libraries for the artifact profile
+      and target OS and CPU. At startup, TKeeper extracts each library to a fresh temporary
+      directory and verifies its digest before loading it. Missing resources, unrecorded digests,
+      digest mismatches, unsupported platforms, and link failures stop startup. TKeeper neither
+      retries the load nor falls back to system libraries.
     threats: [T-18]
     scope:
       - src/main/*/org/exploit/keeper/service/lib/**
@@ -1670,11 +1698,12 @@ guarantees:
   - id: G-CONFIG
     title: Unsafe or unknown configuration prevents startup
     claim: >
-      The keeper refuses to start with an unknown setting under keeper, auth, boot, sentry, oras or
-      edict, a recovery flag without the recovery module, unsafe production transport settings,
-      or invalid peer, nonce, timeout or authority configuration. Other top-level namespaces are
-      not validated, and type errors are reported by the parser that reads the setting. The production launcher accepts only supported JVM options and no container
-      command arguments.
+      TKeeper refuses to start with unknown settings under `keeper`, `auth`, `boot`, `sentry`,
+      `oras`, or `edict`. Startup also rejects a recovery flag without the recovery module, unsafe
+      production transport settings, and invalid peer, nonce, timeout, or authority configuration.
+      Other top-level namespaces are outside the startup validation. The parser for each setting
+      reports type errors. The production launcher accepts only supported JVM options and rejects
+      container command arguments.
     threats: [T-2, T-16]
     scope:
       - src/main/*/org/exploit/keeper/config/*.kt
@@ -1713,9 +1742,10 @@ guarantees:
   - id: G-RELEASE
     title: Released editions and OCI layouts match their declared contents
     claim: >
-      An edition is accepted only when its production profile contains exactly the modules in
-      editions.json. Pulled OCI layouts accept only single-platform manifests and layers matching
-      the registry digest; the merged index covers each platform once and rejects tampered blobs.
+      The release check requires the production profile to contain exactly the modules in
+      `editions.json`. OCI layout imports require single-platform manifests and layers matching
+      their registry digests. The merge includes each platform once and rejects blobs that fail
+      digest verification.
     threats: [T-16]
     scope:
       - scripts/release/*.py
@@ -1742,12 +1772,12 @@ guarantees:
   - id: G-EDICT-ENGINE
     title: Edict policies compile and evaluate deterministically within budgets
     claim: >
-      An Edict policy compiles only when it parses, type-checks and passes plan verification.
-      Evaluation is deterministic for the same input, evaluation time and PDP answers; time rules
-      read each peer's clock, and the only side effect is calls to allowlisted PDP origins
-      (G-PDP). Evaluation preserves types and exact numbers, and
-      stops with a controlled error when depth, size, text, numeric or function budgets are
-      exceeded. Documented examples compile and evaluate as documented.
+      Edict compiles a policy only after parsing, type checking, and plan verification succeed.
+      Evaluation is deterministic for the same input, evaluation time, and PDP answers. Time rules
+      use the evaluating peer's clock. Calls to allowed PDP origins are the only side effects
+      (G-PDP). Evaluation preserves types and exact numbers. It stops with a controlled error if a
+      depth, size, text, numeric, or function budget is exceeded. The documentation check compiles
+      complete policy examples. Example tests check the results of evaluation.
     threats: [T-5]
     scope:
       - edict/core/src/main/**
@@ -1806,9 +1836,10 @@ guarantees:
   - id: G-EDICT-INPUT
     title: Policy inputs are materialized within budgets before evaluation
     claim: >
-      JSON, typed and binary inputs are bounded by depth, size and count before allocation;
-      materialization preserves exact numbers, order, null and empty distinctions and canonical
-      forms, and rejects invalid UTF-8 and schema violations with a controlled error.
+      Before allocating policy inputs, the JSON, typed, and binary readers check depth, size, and
+      count limits. Materialization preserves exact numbers, ordering, canonical forms, and
+      distinctions between null and empty values. Invalid UTF-8 and schema violations return a
+      controlled error before policy evaluation.
     threats: [T-5]
     scope:
       - edict/formats/src/main/**
@@ -1846,10 +1877,10 @@ guarantees:
   - id: G-AUTHORITY-ARTIFACTS
     title: Authority artifacts are fetched by digest within deadlines
     claim: >
-      Authority artifacts are fetched from allowed OCI registries by digest; the payload digest is
-      verified before it is compiled. Registry calls share one deadline and bounded bodies;
-      malformed manifests, headers and URIs are rejected. A failed fetch never leaves a partially
-      registered authority.
+      TKeeper fetches authority artifacts by digest from allowed OCI registries and verifies the
+      payload digest before compilation. Registry calls share a deadline and use bounded bodies.
+      Malformed manifests, headers, and URIs are rejected. Registration occurs only after the
+      fetch succeeds.
     threats: [T-4]
     scope:
       - edict/authority/src/main/**
@@ -1891,9 +1922,10 @@ guarantees:
   - id: G-AUTHORITY-X509
     title: X.509 issuance signs exactly the validated TBS certificate
     claim: >
-      The X.509 authority materializes the TBS certificate from the command, validates structure,
-      extensions and configured policy, including policy checks on validity times, and signs exactly those bytes. DER input is bounded;
-      malformed or policy-violating certificates are rejected before signing.
+      The X.509 authority builds the TBS certificate from the command. Before signing exactly
+      those bytes, TKeeper checks the certificate structure and extensions and applies the
+      configured policy, including checks on validity times. DER input is bounded. Malformed
+      certificates and certificates that violate policy are rejected before signing.
     threats: [T-5, T-17]
     scope:
       - features/authority-x509/src/main/**
@@ -1930,11 +1962,11 @@ guarantees:
   # Digital assets
 
   - id: G-DA-COMMON
-    title: Transaction inputs are bounded and decoded once
+    title: Transaction and contract inputs are bounded before policy evaluation
     claim: >
-      Shared transaction decoding and contract inputs bound method lookup, binary size and
-      materialization before policy evaluation. Binding between the decoded transaction and the
-      signed bytes is stated per chain.
+      The shared readers limit method lookup, binary input size, and the work of materializing
+      transaction and contract inputs before policy evaluation. Each chain's guarantee specifies
+      how the policy input maps to the signed bytes.
     threats: [T-5, T-17]
     scope:
       - edict/digital-assets/src/main/**
@@ -1962,11 +1994,10 @@ guarantees:
   - id: G-DA-BITCOIN
     title: Bitcoin policy sees exactly the signed transaction
     claim: >
-      Bitcoin transactions are decoded within bounds; scripts are classified, sighash types and
-      UTXO inputs are validated, and the policy evaluates the same inputs and outputs that are
-      signed: policy and signing use the same transaction reader, previous transactions are keyed
-      by computed txid, and only SIGHASH_ALL is signed. Malformed input maps to a controlled
-      error.
+      Bitcoin policy and signing use the same bounded transaction reader and operate on the same
+      inputs and outputs. The reader classifies scripts and validates sighash types and UTXO
+      inputs. It indexes previous transactions by their computed transaction IDs. Signing accepts
+      only `SIGHASH_ALL`. Malformed input returns a controlled error.
     threats: [T-5, T-17]
     scope:
       - features/digital-assets/bitcoin/src/main/**
@@ -2004,11 +2035,11 @@ guarantees:
   - id: G-DA-EVM
     title: EVM policy sees exactly the signed transaction or typed data
     claim: >
-      EVM transactions (RLP) and signing inputs are decoded within bounds; ABI decoding is bounded;
-      every peer materializes the same transaction, and the policy evaluates the bytes that are
-      signed: both decode with the same library, non-canonical RLP is rejected, and the chain id is
-      bound. Typed data is decoded once and its signer address is checked against the key.
-      Transaction types 3 and 4 are rejected by the policy reader, which runs before signing.
+      EVM signing and policy use the same bounded RLP decoder and reject RLP that violates
+      canonical encoding. Each signing peer materializes the same transaction, and the signed
+      bytes bind the chain ID. ABI decoding is bounded. Custom typed data is decoded once, and its
+      signer address must match the key. The policy reader rejects transaction types 3 and 4
+      before signing.
     threats: [T-5, T-17]
     scope:
       - features/digital-assets/evm/src/main/**
@@ -2057,9 +2088,9 @@ guarantees:
   - id: G-DA-SOLANA
     title: Solana policy sees exactly the signed message
     claim: >
-      Solana messages, builtin instructions and Borsh data are decoded within bounds and the
-      policy evaluates the message that is signed: both use the same reader, address lookup tables
-      are rejected, and undeclared programs are rejected in the extension path.
+      Policy and signing use the same reader for Solana messages. The reader limits message
+      decoding and applies bounds to built-in instructions and Borsh data. It rejects address
+      lookup tables. For extension policies, program IDs must be declared.
     threats: [T-5, T-17]
     scope:
       - features/digital-assets/solana/src/main/**
@@ -2095,10 +2126,11 @@ guarantees:
   - id: G-DA-TRON
     title: Tron policy sees exactly the signed transaction
     claim: >
-      Tron transactions and JSON inputs are decoded within bounds and the policy evaluates the
-      transaction that is signed: the signed bytes are sha256(raw_data_hex), raw_data must re-encode
-      to raw_data_hex, and unsupported contract types are rejected by the materializer and the
-      policy reader.
+      The policy and signer use the same bounded Tron transaction reader. The signer uses SHA-256
+      of the bytes decoded from `raw_data_hex`. For a supported transaction, `raw_data` must
+      encode to those same protobuf bytes. Both paths reject unsupported contract types. Signing
+      requires one contract using the owner permission, with the owner address matching the
+      signing key.
     threats: [T-5, T-17]
     scope:
       - features/digital-assets/tron/src/main/**
@@ -2133,9 +2165,9 @@ guarantees:
   - id: G-DA-XRP
     title: XRP policy sees exactly the signed transaction
     claim: >
-      XRP transactions are decoded within bounds and the policy evaluates the transaction that is
-      signed: both use the same codec, with a field allowlist, canonical order and no unknown
-      fields.
+      XRP policy and signing use the same bounded codec. It requires canonical field order and
+      rejects fields outside the allowlist. The policy evaluates the same transaction that the
+      signer signs.
     threats: [T-5, T-17]
     scope:
       - features/digital-assets/xrp/src/main/**
@@ -2164,11 +2196,10 @@ guarantees:
   - id: G-DA-XLM
     title: Stellar policy sees exactly the signed transaction
     claim: >
-      Stellar transactions, XDR values and Soroban invocations are decoded within bounds, checked
-      against transaction safety invariants, and the policy evaluates the transaction that is
-      signed: both use the same reader, the signed hash is bound to the network passphrase, which
-      the policy checks against the authority configuration, and the signer must be the fee
-      source.
+      Stellar policy and signing use the same bounded reader for transactions, XDR values, and
+      Soroban invocations. The reader checks the transaction safety invariants. The signature hash
+      includes the network passphrase, which policy checks against the authority configuration.
+      The signer must be the fee source.
     threats: [T-5, T-17]
     scope:
       - features/digital-assets/xlm/src/main/**
@@ -2210,14 +2241,14 @@ guarantees:
   - id: G-PAYMENTS
     title: Agentic payments sign only within the delegated mandate
     claim: >
-      AP2 and Mastercard VI payment requests are checked for shape, hash binding and delegation and
-      materialized within budgets. The merchant checkout JWS signature is verified when the
-      authority configuration lists checkoutKeys; otherwise only its shape and hash are checked.
-      Mandates inside the credential are disclosures bound by hash in the signed payload. The
-      signed bytes are SHA-256 of the signing input, and the policy evaluates the amount,
-      merchant and limits decoded from that input. Credential times are checked with each peer's
-      clock. A weakened payment policy on the coordinator cannot authorize an
-      over-limit purchase at threshold.
+      AP2 and Mastercard VI payment validation checks request structure, hash binding, and
+      delegation within materialization budgets. If the authority configures `checkoutKeys`,
+      TKeeper verifies the merchant checkout JWS signature. With no checkout keys configured, the
+      checkout checks cover only its structure and hash. The signed payload binds the mandate
+      disclosures by hash. TKeeper signs the SHA-256 digest of the signing input, and policy
+      evaluates the amount, merchant, and limits decoded from that input. Each peer checks
+      credential times using its local clock. Weakening payment policy on the coordinator cannot
+      authorize a purchase beyond policy limits at threshold.
     threats: [T-5, T-17]
     scope:
       - features/agentic-payments/src/main/**
@@ -2267,12 +2298,13 @@ guarantees:
   - id: G-MANDATE
     title: Mandates bind agent actions to a signed, unreplayable grant
     claim: >
-      A mandate is accepted only when signed by a trusted keeper key, within its attempt budget and
-      not replayed. DKG and sign mandates are bound to a key generation: a sign mandate binds the
-      generation active at issuance and is rejected after a rotation or refresh; destroy mandates
-      name their generation in the operation body. Each peer decides independently from the
-      signed mandate with its own clock, replay store and source key set. A witness signs only
-      after its policy preview allows the operation.
+      Each peer checks a mandate's signature against its trusted source keys and evaluates expiry
+      using its own clock. Admission rejects a second launch of the same mandate. Each follower
+      rejects repeated attempt IDs and enforces the signed attempt limit in its local replay
+      store. DKG and sign mandates bind a key generation. For signing, the generation active at
+      issuance must still be active, so rotation or refresh invalidates the mandate. Destroy binds
+      the generation specified in the operation body. A witness signs only after its own policy
+      preview allows the operation.
     threats: [T-1, T-17]
     scope:
       - features/mandate/src/main/**
@@ -2309,12 +2341,13 @@ guarantees:
   # Client SDK
 
   - id: G-SDK
-    title: The SDK talks to Keeper and Hub only over verified, bounded channels
+    title: The default SDK transport limits responses and verifies HTTPS endpoints
     claim: >
-      The SDK sends requests and mandate headers only to the configured endpoint, applies deadlines
-      to Hub calls and event streams, and matches the published OpenAPI models. The default client
-      limits responses and Hub event frames to 12 MiB and uses the JDK's default certificate and
-      hostname verification; a caller-supplied client keeps its own settings.
+      The SDK sends requests and mandate headers only to the configured endpoint. It applies
+      deadlines to Hub calls and event streams. The SDK models match the published OpenAPI schema.
+      Responses and Hub event frames are limited to 12 MiB with the default transport, and HTTPS
+      connections use the JDK defaults for certificate and hostname verification. A client
+      supplied by the caller uses its own transport settings.
     threats: [T-1, T-14]
     scope:
       - sdk/src/main/**
@@ -2355,10 +2388,11 @@ guarantees:
   - id: G-PERFORMANCE
     title: Key generation and signing meet their latency budgets under load
     claim: >
-      Under concurrent load, threshold ECC DKG (secp256k1, P-256, Ed25519) generate, refresh and
-      rotate stay within their p95 latency budgets and FROST signing within its p99 budget,
-      without errors, and every FROST signature verifies with an independent verifier. Concurrent signing still requires its
-      permission, and denied callers receive no signature.
+      Under the concurrent load defined by the performance suite, threshold ECC DKG for secp256k1,
+      P-256, and Ed25519 stays within its p95 latency budgets for generate, refresh, and rotate.
+      FROST signing stays within its p99 budget. Both finish without errors, and an independent
+      verifier checks every FROST signature. Concurrent signing still requires its permission.
+      Authorization failures return an error without a signature.
     threats: [T-15]
     scope: []
     enforcement: Protocol implementations; budgets are fixed in the performance suite.
@@ -2383,10 +2417,10 @@ guarantees:
   - id: G-TEST-HARNESS
     title: Integration evidence is produced against the system under test
     claim: >
-      The integration harness reads time from the keeper container and never falls back to host
-      time, bounds its waits, generates usable production TLS, PKCS#12 and JWKS material, issues
-      peer certificates with distinct dual-use identities, and refreshes payment signing inputs
-      for each credential.
+      Integration tests read time from the keeper container and fail if that clock cannot be read.
+      The fixture bounds its waits and generates production TLS, PKCS#12, and JWKS material. Peer
+      certificates use distinct identities and support both client and server authentication. Each
+      payment credential gets fresh signing input.
     threats: []
     scope:
       - integration-tests/src/testFixtures/**

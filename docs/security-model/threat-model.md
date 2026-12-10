@@ -278,7 +278,9 @@ Residual risk:
 
 A host memory dump can expose runtime secrets on an unsealed peer running outside a TEE. In a confidential VM, host dumps cannot read the peer's private memory. Dumps taken inside the guest and plaintext data exported outside the TEE can still expose secrets. [Deployment trust boundary](#trust-boundaries)
 
-A change to the contents or location of an authenticated record invalidates its MAC. A coherent replay of an older record set at the same location can still pass verification on that peer, including a complete database rollback. Rollback is bounded by the threshold. A peer rolled back alone holds an older generation that cannot sign with the others, and share recovery rebuilds it. Returning the cluster to an older generation requires rolling back `threshold` peers, or a majority that consistency repair follows. A majority smaller than `threshold` still exceeds the `n - threshold` fault tolerance, so both cases are outside the threshold model.
+A change to the contents or location of an authenticated record invalidates its MAC. Restoring an older set of authenticated records at their original locations can still pass verification, including after a complete database rollback. Peers sign only at their active generation, so signing at the older generation requires a quorum of `threshold` peers at that generation. Share recovery can rebuild a peer that was rolled back.
+
+Consistency repair rolls back a newer active generation only after all peers respond and a strict majority reports a lower active generation. Both the signing threshold and a strict majority exceed `n - threshold` when the threshold is itself a strict majority. TKeeper also accepts smaller thresholds. With those thresholds, an older signing quorum can fit within `n - threshold`.
 
 Keeper can read platform side-state and destroy markers whose stored format lacks an identity binding. Moving such a record can make the key unavailable when a consistency check fails.
 
