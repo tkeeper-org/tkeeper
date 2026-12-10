@@ -54,7 +54,7 @@ Authorities are part of the signing boundary. A key either uses `arbitrary` for 
 
 Concrete authorities use digest-pinned OCI references. A tag is mutable and does not identify a fixed policy artifact.
 
-An internal integrity key authenticates audit events. When audit is enabled, at least one configured sink must accept the event.
+An internal integrity key authenticates signed audit records. With audit enabled, audited operations require one successful START write. Signature responses also require one successful END write.
 
 ## Assets
 
@@ -309,14 +309,13 @@ An attacker edits audit logs or makes sinks unavailable.
 
 Mitigation:
 
-- The originating peer uses HMAC-SHA-256 with HKDF-SHA-256 to authenticate each audit event.
-- Verification uses the internal integrity key version recorded in the event.
-- If audit is enabled, protected operations require at least one available sink.
-- If all configured sinks fail or time out while writing, the operation fails.
+- The originating peer authenticates signed audit records with HMAC-SHA-256 and HKDF-SHA-256. Verification uses the key version in the proof.
+- TKeeper waits for one configured sink to acknowledge START before running an audited operation. A signature response also requires an acknowledged END.
+- Seal and unseal may produce unsigned records while the peer is sealed. An audit failure raises an alert during emergency seal.
 
 Residual risk:
 
-Deployments without audit enabled lose this control.
+Deployments without audit enabled lose this control. A missing END leaves the outcome unknown. Collectors own storage and retention of received records. Socket write acknowledgements cover the TKeeper side of the connection.
 
 ### T-12: trusted dealer abuse
 
@@ -498,7 +497,7 @@ Treat recovery hosts as part of the key-custody boundary because blinding protec
 | Sealed state | protected operations refused until unseal |
 | Storage confidentiality | DEK/KEK envelope encryption |
 | Storage integrity | signed key and metadata records |
-| Audit integrity | integrity-key signatures over encoded events |
+| Audit integrity | a MAC over each signed record’s canonical event and key version |
 | Shared random generator detects known-answer and reported source failures | startup and hourly DRBG tests, required configured inputs, process-lifetime failure latch |
 | Production build boundaries | selected-profile inventory, mandatory security components, bytecode checks for protected calls |
 | Embedded native integrity and fail-closed selection | compiled SHA-256 inventory, verification before load, no system fallback: a missing variant fails startup |
@@ -515,6 +514,6 @@ Treat recovery hosts as part of the key-custody boundary because blinding protec
 - Review Asset Inventory exports.
 - Distribute Shamir shares across separate operators.
 - Restrict HSM, AWS KMS, and Google KMS access to TKeeper identities.
-- Enable audit with more than one sink.
+- Enable audit with at least one configured sink.
 - Watch `imposters` and `dead` fields after failed threshold operations.
 - Put rate limiting in front of public endpoints.

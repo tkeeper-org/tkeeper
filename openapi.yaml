@@ -810,7 +810,7 @@ paths:
     post:
       tags: [Audit]
       operationId: verifyAuditLine
-      summary: Verify one signed audit line
+      summary: Verify one audit line
       x-permissions:
         required: [tkeeper.audit.log.verify]
       requestBody:
@@ -818,7 +818,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/SignedLine'
+              $ref: '#/components/schemas/AuditLine'
       responses:
         '200':
           description: Verification result
@@ -833,7 +833,7 @@ paths:
     post:
       tags: [Audit]
       operationId: verifyAuditBatch
-      summary: Verify a batch of signed audit lines
+      summary: Verify a batch of audit lines
       x-permissions:
         required: [tkeeper.audit.log.verify]
       requestBody:
@@ -2850,10 +2850,142 @@ components:
       description: 'Shows key current status, where UNKNOWN means key is tampered'
       enum: [ACTIVE, DISABLED, APPLY_EXPIRED, EXPIRED, DESTROYED, UNKNOWN]
 
+    AuditLine:
+      oneOf:
+        - $ref: '#/components/schemas/SignedLine'
+        - $ref: '#/components/schemas/UnsignedAuditLine'
+
     SignedLine:
       oneOf:
+        - $ref: '#/components/schemas/AuthenticatedAuditLine'
         - $ref: '#/components/schemas/MacAuditLine'
         - $ref: '#/components/schemas/LegacyAuditLine'
+
+    AuthenticatedAuditLine:
+      type: object
+      additionalProperties: false
+      required: [event, proof]
+      properties:
+        event:
+          $ref: '#/components/schemas/RequestAuditEvent'
+        proof:
+          type: object
+          additionalProperties: false
+          required: [macKeyVersion, mac]
+          properties:
+            macKeyVersion:
+              type: integer
+              minimum: 1
+            mac:
+              description: MAC of the canonical event and MAC key version.
+              allOf:
+                - $ref: '#/components/schemas/NonEmptyBase64'
+
+    UnsignedAuditLine:
+      type: object
+      additionalProperties: false
+      required: [event, unsigned]
+      properties:
+        event:
+          $ref: '#/components/schemas/RequestAuditEvent'
+        unsigned:
+          type: boolean
+          enum: [true]
+          description: The record carries no cryptographic proof and verifies as invalid.
+
+    RequestAuditEvent:
+      oneOf:
+        - $ref: '#/components/schemas/AuditStarted'
+        - $ref: '#/components/schemas/AuditFinished'
+      discriminator:
+        propertyName: phase
+        mapping:
+          START: '#/components/schemas/AuditStarted'
+          END: '#/components/schemas/AuditFinished'
+
+    AuditStarted:
+      type: object
+      additionalProperties: false
+      required: [phase, formatVersion, id, requestId, peerId, timestamp, event, auth, request]
+      properties:
+        phase:
+          type: string
+          enum: [START]
+        formatVersion:
+          type: integer
+          enum: [6]
+        id:
+          type: string
+          minLength: 1
+          maxLength: 255
+        requestId:
+          type: string
+          minLength: 1
+          maxLength: 255
+        peerId:
+          type: integer
+          minimum: 1
+          maximum: 255
+        timestamp:
+          type: integer
+          format: int64
+          minimum: 0
+        event:
+          type: string
+        auth:
+          $ref: '#/components/schemas/Auth'
+        request:
+          $ref: '#/components/schemas/Http'
+
+    AuditFinished:
+      type: object
+      additionalProperties: false
+      required: [phase, formatVersion, id, requestId, peerId, timestamp, outcome]
+      properties:
+        phase:
+          type: string
+          enum: [END]
+        formatVersion:
+          type: integer
+          enum: [6]
+        id:
+          type: string
+          minLength: 1
+          maxLength: 255
+        requestId:
+          type: string
+          minLength: 1
+          maxLength: 255
+        peerId:
+          type: integer
+          minimum: 1
+          maximum: 255
+        timestamp:
+          type: integer
+          format: int64
+          minimum: 0
+        outcome:
+          $ref: '#/components/schemas/Outcome'
+        context:
+          $ref: '#/components/schemas/Ctx'
+        crypto:
+          $ref: '#/components/schemas/Crypto'
+        bodyMac:
+          $ref: '#/components/schemas/Digest'
+        approvers:
+          type: array
+          items:
+            type: string
+        policy:
+          $ref: '#/components/schemas/PolicyEvaluation'
+        imposters:
+          type: array
+          items:
+            type: string
+        dead:
+          type: array
+          items:
+            type: string
 
     MacAuditLine:
       type: object
@@ -2889,7 +3021,7 @@ components:
           minItems: 1
           maxItems: 1000
           items:
-            $ref: '#/components/schemas/SignedLine'
+            $ref: '#/components/schemas/AuditLine'
           default: []
 
     MacAuditEvent:
@@ -3125,6 +3257,10 @@ components:
           minLength: 1
         value64:
           $ref: '#/components/schemas/NonEmptyBase64'
+        macKeyVersion:
+          type: integer
+          minimum: 1
+          description: Key version for the body MAC in format 6.
 
     Outcome:
       type: object
@@ -3424,7 +3560,7 @@ components:
 
     AuditInfo:
       type: object
-      required: [enabled, sinks]
+      required: [enabled, sinks, authenticationFailures]
       properties:
         enabled:
           type: boolean
@@ -3432,6 +3568,21 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/SinkInfo'
+        authenticationFailures:
+          $ref: '#/components/schemas/AuthenticationFailureCounts'
+
+    AuthenticationFailureCounts:
+      type: object
+      required: [external, internal]
+      properties:
+        external:
+          type: integer
+          format: int64
+          minimum: 0
+        internal:
+          type: integer
+          format: int64
+          minimum: 0
 
     SinkInfo:
       type: object

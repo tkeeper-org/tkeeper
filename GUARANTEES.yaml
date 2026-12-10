@@ -1399,42 +1399,54 @@ guarantees:
   # Audit and randomness
 
   - id: G-AUDIT
-    title: Audit records are authenticated and audited operations require a sink
+    title: Audited operations require an acknowledged START
     claim: >
-      Each audit record is MAC-authenticated with the internal integrity key over its canonical
-      encoding, including format version, peer id and MAC key version; verification detects any
-      change to a record. When audit is enabled, a request is admitted only while a sink is
-      available, a malformed request cannot skip its mandatory audit record, and the record is
-      written after the operation completes: when no configured sink persists it, the response
-      is replaced with AUDIT_FAILED and the operation's effects remain. Control-plane, ping,
-      system (init, unseal, seal), health, alert and unmatched routes are not audited. Records
-      contain no secrets or credentials.
+      With auditing enabled, TKeeper authenticates the caller and requires at least one
+      configured sink to acknowledge its START write before running an audited operation.
+      START records the authenticated identity, HTTP method, path, and directly observed source IP when
+      available. END records the outcome and any available policy and approval details.
+      Both records have distinct event IDs and share a `requestId`. Each signed record has
+      a MAC over its canonical event and MAC key version. Only seal and unseal can emit
+      unsigned records, when the peer is sealed. TKeeper signs the unseal END when the
+      peer is unsealed at that phase.
+      Authentication failures increment per-peer counters in memory without writing audit
+      records. Audit failure raises an alert and allows an authorized emergency seal to
+      continue. Signing requests return the signature after at least one configured sink
+      acknowledges its END write. If the END write fails, TKeeper still returns successful responses for key
+      generation, import, and destruction. A missing END leaves the outcome unknown. Init
+      stays outside audit. Records omit credentials, key material, and unseal shares.
     threats: [T-11]
     scope:
       - src/main/*/org/exploit/keeper/service/audit/**
       - src/main/*/org/exploit/keeper/model/audit/**
       - src/main/*/org/exploit/keeper/config/audit/**
       - src/main/*/org/exploit/keeper/factory/AuditDeviceFactory.kt
+      - src/main/*/org/exploit/keeper/factory/KeeperConfigFactory.kt
+      - src/main/*/org/exploit/keeper/server/ServerLauncher.kt
       - src/main/*/org/exploit/keeper/service/decorator/AuditStartDecorator.kt
-    enforcement: AuditStartDecorator before the operation and the audit encoder/MAC on write.
+      - src/main/*/org/exploit/keeper/service/decorator/ExternalAuthDecorator.kt
+      - src/main/*/org/exploit/keeper/service/auth/**
+      - src/main/*/org/exploit/keeper/controller/support/ControllerSupport.kt
+    enforcement: >
+      Post-authentication audit middleware, successful writes reported by configured sinks,
+      and per-record MAC verification on the originating peer.
     assumptions:
-      - The audit sink stores records append-only. Keeper authenticates each record; deletion or
-        reordering of whole records is detected by the sink.
+      - A socket acknowledgement covers the write and flush on the Keeper side.
+      - Collectors are responsible for storing and retaining received records.
     checks:
       functional:
         status: covered
         evidence:
-          - tkeeper:MacsTest
-          - tkeeper:AuditBodyDigestTest
-          - tkeeper:AuditAuthSerializationTest
+          - integration-tests/functional:AuditLifecycleTests
+          - integration-tests/functional:AuditSinkFailureTests
+          - integration-tests/functional:ApproversTests#registryWritesHaveSignedAuditContextsThatSurviveSdkRoundTrips
       security:
         status: covered
         evidence:
+          - tkeeper:AuditBodyDigestTest
           - tkeeper:AuditLineIntegrityTest
           - tkeeper:ControllerAuditFailureTest
-          - tkeeper:SocketAuditDeviceAvailabilityTest
           - tkeeper:AuditSecretExclusionTest
-          - integration-tests/functional:AuditSinkFailureTests#sinkLostAfterAdmissionReturnsAuditFailedAndKeepsTheGeneratedKey
           - integration-tests/functional:LegacyStorageMigrationTests#v211V1KeyStorageMigratesOnceBeforeRefreshAndRotate
       fuzz:
         status: covered

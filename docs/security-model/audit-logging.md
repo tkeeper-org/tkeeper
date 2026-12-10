@@ -1,80 +1,41 @@
 # Audit logging
 
-Audit logs are newline-delimited JSON records.
+Audit logs use newline-delimited JSON. Format 6 records a request in two phases
+with a shared `requestId` and a unique `id` per line.
 
-Keeper writes format `5`. Each line contains an `event` and its Base64
-`mac`. The MAC covers the canonical event, including `formatVersion`,
-`peerId`, and `macKeyVersion`. The current suite uses HMAC-SHA-256 with
-HKDF-SHA-256.
+- `START` records the operation, authenticated principal, HTTP method and path, and
+  the IP address of the connection to the peer. IP addresses can identify clients
+  or proxies. The record omits the source port, forwarded addresses, query
+  parameters, credentials, and request body.
+- `END` records the outcome and the crypto context, when available. It can also
+  record policy decisions and approval requirements. Threshold protocols can
+  report failed peers. When present, `bodyMac` contains the algorithm, key
+  version, and Base64 MAC of the original request body under a separate purpose.
 
-When present, `event.bodyMac` contains the algorithm and Base64 MAC of the
-original request body. It uses the same internal key version as the event
-MAC.
+`auth.subject` identifies the principal on the current HTTP hop. On authenticated
+peer requests, it identifies the peer. The optional `auth.actor` identifies the
+external principal when a peer forwards that identity.
 
-Example line, formatted for readability:
+A signed line contains `event` and `proof`. The proof contains the key version and
+the Base64 MAC. The MAC covers the canonical event and key version. Lifecycle
+requests for seal and unseal can emit `{"event": {...}, "unsigned": true}` while
+the peer is sealed. TKeeper signs the unseal `END` when the peer is unsealed at
+that phase. Seal and unseal omit the body MAC and unseal shares.
 
-```json
-{
-  "event": {
-    "id": "01J9Y3J7F8H4B8N8H5M6Y2K3Q1",
-    "peerId": 1,
-    "macKeyVersion": 3,
-    "formatVersion": 5,
-    "timestamp": 1760000000000,
-    "event": "keeper.sign",
-    "auth": {
-      "subject": "service:payments-api"
-    },
-    "context": {
-      "sid": "sign-01J9Y3K2H7G9M5N4"
-    },
-    "request": {
-      "method": "POST",
-      "path": "/v2/keeper/sign",
-      "remoteAddress": "10.0.12.44"
-    },
-    "crypto": {
-      "algo": "ECDSA",
-      "kid": "payments-hot",
-      "generation": 2
-    },
-    "bodyMac": {
-      "alg": "HMAC_SHA256",
-      "value64": "xDHEwP/bE1uTGdCP8TQlv/RYk4GQdXJu1ZU1e0TNrEo="
-    },
-    "outcome": {
-      "statusCode": 200
-    },
-    "approvers": [
-      "Jq7P3Zx7T0Jmj5..."
-    ],
-    "policy": {
-      "decision": "ALLOW",
-      "matches": [
-        {
-          "id": "small-payment",
-          "effect": "ALLOW"
-        }
-      ]
-    },
-    "imposters": [],
-    "dead": []
-  },
-  "mac": "OVQaePxscXgH0JdiVxJIo/qlnmbANHuidlJqJ3SjGAE="
-}
-```
+Audit covers authenticated public and peer operations. Exclusions include
+init and system status, health and ping, alerts, and control-plane routes.
+Unmatched routes and the public key used to bootstrap peer authentication
+are also outside audit. The peer ID and configuration reads run without audit
+while the peer is sealed.
 
-Some fields depend on the operation. `approvers` appears only for approved operations. `policy` appears when an Edict authority was evaluated. `imposters` and `dead` appear when a threshold protocol reports bad or unavailable peers.
+An authentication failure increments one of two counters on the receiving peer.
+The counters cover external and internal requests and reset when the process
+restarts. Read them as `authenticationFailures` via
+`GET /v1/keeper/control/audit/sinks` with `tkeeper.control.sinks`. The counters
+store totals without client identifiers or per-request entries.
 
-`auth.subject` is the identity authenticated on the current HTTP hop. For a direct public request it is the external principal. For a protected peer request it is the keeper peer that signed the internal request, while optional `auth.actor` preserves the original external principal. Peer-only protocol rounds omit `actor`.
-
-The `policy` object contains the evaluation `decision`, matched rules, and any `approvalRequirements`. `REQUIRES_APPROVAL` remains visible after proofs satisfy the requirements. A rejected challenge records the redacted groups in `outcome.approvals`.
-
-Registry registration and metadata replacement add `context.approverRef` and
-`context.metadataRevision` to successful audit events. These identify the changed credential
-version and metadata revision. They do not record an approval vote. Metadata values are covered
-by the request body digest and are not copied into the context. Authority approval requirements
-can contain either inline keys or pinned refs, so collectors must retain both forms.
+Registry writes add `context.approverRef` and `context.metadataRevision` to
+`END`. Metadata values are covered by the body MAC.
 
 ## Integrity boundary
 
@@ -107,6 +68,9 @@ keeper.audit {
 }
 ```
 
+The file sink acknowledges a write after appending the record. Set
+`fsync = true` to wait for the filesystem sync before acknowledging it.
+
 ## Socket sink
 
 ```hocon
@@ -132,7 +96,9 @@ keeper.audit {
 }
 ```
 
-The socket sink marks a line accepted after TKeeper writes and flushes it to the local socket stream. Acceptance confirms the local write, but not durable storage at the collector. TKeeper treats the sink as failed if the write exceeds `ack-timeout`.
+The socket sink acknowledges a write and flush on the TKeeper side. The
+collector handles storage and retention. TKeeper treats a socket write that
+exceeds `ack-timeout` as failed.
 
 Timeouts accept HOCON durations. Values without units mean milliseconds and are deprecated. The socket's former `connect-timeout-millis` and `read-timeout-millis` names are deprecated aliases. `connect-timeout` and `read-timeout` take precedence when both forms are present. `read-timeout = 0ms` disables the socket read timeout. Other socket and file audit timeouts must be positive. Socket connect/read limits must fit a 32-bit millisecond value.
 
@@ -143,6 +109,8 @@ selects the verifier from the fields in the line and the event format.
 
 | Line | Format | Key used for verification |
 | --- | --- | --- |
+| `proof` | `event.formatVersion: 6` | Internal integrity key at `proof.macKeyVersion`. |
+| `unsigned: true` | `event.formatVersion: 6` | Returns `valid: false`. |
 | `mac` | `event.formatVersion: 5` | Internal integrity key at `event.macKeyVersion`. |
 | `signature` | No `formatVersion` | Historical identity public key at `event.integrityKeyVersion`. |
 
@@ -156,27 +124,8 @@ Verify one audit line:
 POST /v1/keeper/audit/verify
 ```
 
-Body:
-
-```json
-{
-  "event": {
-    "id": "01J9Y3J7F8H4B8N8H5M6Y2K3Q1",
-    "peerId": 1,
-    "macKeyVersion": 3,
-    "formatVersion": 5,
-    "timestamp": 1760000000000,
-    "event": "keeper.sign"
-  },
-  "mac": "..."
-}
-```
-
-Response:
-
-```json
-{ "valid": true }
-```
+Send the complete NDJSON line as the JSON request body. The response is
+`{"valid": true}` if the proof verifies.
 
 Verify a batch:
 
@@ -184,35 +133,9 @@ Verify a batch:
 POST /v1/keeper/audit/verify/batch
 ```
 
-Body:
-
-```json
-{
-  "logs": [
-    {
-      "event": {
-        "id": "01J9Y3J7F8H4B8N8H5M6Y2K3Q1",
-        "peerId": 1,
-        "macKeyVersion": 3,
-        "formatVersion": 5,
-        "timestamp": 1760000000000,
-        "event": "keeper.sign"
-      },
-      "mac": "..."
-    }
-  ]
-}
-```
-
-Batch response is keyed by event id:
-
-```json
-{
-  "01J9Y3J7F8H4B8N8H5M6Y2K3Q1": {
-    "valid": true
-  }
-}
-```
+Send the lines as the `logs` array. The response maps each event ID to its
+verification result. Use the event `id` for verification results and
+`requestId` to correlate `START` with `END`.
 
 Required permission:
 
@@ -260,17 +183,25 @@ Response:
 
 ## Failure behavior
 
-When audit is enabled, TKeeper checks sink availability before protected operations. At least one configured sink must be available.
+With audit enabled, configure a file sink, a socket sink, or both. An audited
+operation waits for the first successful `START` write. If every configured sink
+fails or times out, the request returns `AUDIT_NOT_AVAILABLE` before the
+operation runs. An authenticated caller with seal permission can still seal
+the peer. TKeeper logs an error when auditing the emergency seal fails.
 
-When an event is written, the operation continues if at least one configured sink accepts the event before the audit timeout. If all configured sinks fail or miss the timeout, the operation fails with `AUDIT_FAILED`.
-
-With multiple sinks, one acceptance is enough for the operation to continue. If delivery to an archive is mandatory, enforce and monitor it at the collector or deployment layer.
+If an `END` write fails, TKeeper logs the failure. It returns the successful
+result of unseal and committed key changes such as generation, import, and
+destruction. If every sink fails to write `END` for a signing request, TKeeper
+returns `AUDIT_FAILED` and withholds the signature. A `START` without an `END`
+leaves the outcome unknown.
 
 ## Common problems
 
 ### Audit sink is down
 
-If at least one sink is alive, operations continue. If no sink is available, protected operations fail with `AUDIT_NOT_AVAILABLE` before the crypto session starts.
+Check whether the file sink has space and whether the socket endpoint is
+reachable. At least one configured sink must complete its write within the
+audit timeout.
 
 ### Verification fails
 

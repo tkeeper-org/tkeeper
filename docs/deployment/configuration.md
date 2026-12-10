@@ -590,7 +590,7 @@ For ML-DSA, `max-rounds` limits complete signing attempts. Rejection sampling ca
 
 ## Audit
 
-Minimal file audit:
+Configure a file sink, a socket sink, or both. An audited operation requires one successful START write.
 
 ```hocon
 keeper.audit {
@@ -604,7 +604,7 @@ keeper.audit {
 }
 ```
 
-Socket audit supports TLS, SPKI pins, client certificates, batching, timeouts, and reconnect backoff. See [Audit Logging](../security-model/audit-logging.md).
+Use a socket sink to send records to a collector. Set `fsync = true` on a file sink to sync writes before acknowledging them. See [Audit Logging](../security-model/audit-logging.md).
 
 ## ORAS
 
