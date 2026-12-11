@@ -55,7 +55,7 @@ Cryptographic implementations are selected at build time:
 
 | Platform | Provides |
 | --- | --- |
-| `ecc` | ECC algorithms and protocols such as ECDSA, FROST, BIP-340, Taproot, and ECIES |
+| `ecc` | ECC algorithms and protocols such as ECDSA, FROST, BIP-340, and Taproot |
 | `pqc` | ML-DSA algorithms, threshold ML-DSA DKG, and threshold ML-DSA signing |
 
 A deployable build must include at least one platform.

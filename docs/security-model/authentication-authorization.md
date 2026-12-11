@@ -290,8 +290,6 @@ This grants signing on all one-segment key ids except `hot-wallet`.
 | `tkeeper.key.{keyId}.public` | read public key |
 | `tkeeper.key.{keyId}.sign` | sign |
 | `tkeeper.key.{keyId}.verify` | verify |
-| `tkeeper.key.{keyId}.encrypt` | ECIES encrypt |
-| `tkeeper.key.{keyId}.decrypt` | ECIES decrypt |
 | `tkeeper.key.{keyId}.destroy` | destroy key generation |
 | `tkeeper.storage.write` | trusted-dealer import |
 | `tkeeper.consistency.fix` | run consistency fix |

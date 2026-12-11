@@ -69,7 +69,7 @@ Peers can be initialized independently. The threshold parameters are the part th
 
 Mono holds the full private key on one host. It retains authority policy and other controls, but host compromise exposes the key.
 
-Threshold splits the key across peers. Signing and decryption need enough healthy peers, and fewer than `threshold` compromised peers cannot act alone. Choose the mode according to this custody requirement. See [Quorum Modes](../security-model/quorum-modes.md).
+Threshold splits the key across peers. Signing needs enough healthy peers, and fewer than `threshold` compromised peers cannot act alone. Choose the mode according to this custody requirement. See [Quorum Modes](../security-model/quorum-modes.md).
 
 ## Promoting mono to threshold
 

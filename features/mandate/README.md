@@ -9,7 +9,7 @@ Select `mandate` explicitly with `-Pkeeper.features=mandate` for a JAR build or
 
 Send `POST /v1/keeper/mandate` to the coordinator over TLS with a valid primary credential. With JWT authentication, use `X-JWT-TOKEN`. A mandate cannot issue another mandate.
 
-The request contains a registered operation type, the normal operation body, and an expiration timestamp in Unix milliseconds. Core operation types are `sign`, `dkg`, and `destroy`. With the ECIES feature, mandates can also authorize `decrypt`.
+The request contains a registered operation type, the normal operation body, and an expiration timestamp in Unix milliseconds. Core operation types are `sign`, `dkg`, and `destroy`.
 
 To authorize destruction of a specific generation:
 

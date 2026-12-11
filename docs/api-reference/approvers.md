@@ -98,7 +98,7 @@ requires one valid proof from any of the configured approvers, including a `1 of
 ```
 
 `LENIENT` requires these approvals for ROTATE, REFRESH, and generation destruction. `STRICT`
-also protects signing and decryption. Initial CREATE has no existing key policy. A policy supplied
+also protects signing. Initial CREATE has no existing key policy. A policy supplied
 during CREATE protects subsequent operations. Key-bound and authority approval groups are cumulative.
 
 The original policy retains the literal ref in its signing hash. A new version or metadata update

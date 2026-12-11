@@ -19,7 +19,6 @@ dependencies {
     compileOnly(project(':features:recovery:pqc'))
     compileOnly(project(':platform-ecc'))
     compileOnly(project(':platform-pqc'))
-    compileOnly(project(':features:ecies'))
     compileOnly enforcedPlatform(rootProject.anvilBom)
     compileOnly 'org.exploit.anvil:t-ecdsa'
     compileOnly 'org.exploit.anvil:t-schnorr'

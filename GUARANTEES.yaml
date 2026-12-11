@@ -159,17 +159,14 @@ guarantees:
       - features/recovery/ecc/src/main/**/controller/**
       - features/recovery/pqc/src/main/**/controller/**
       - features/mandate/src/main/**/controller/**
-      - features/ecies/src/main/**/controller/**
-      - features/ecies/src/main/**/grant/**
       - features/dry-run/src/main/**/controller/**
     enforcement: >
       RequestScopeDecorator builds the operation scope. Services call requirePermission; for
       operations with a grant binding, GrantOperationControl.validate checks the bound permission
       first in OpGuardChain, before key state is read and before guards run. Every operation that
-      requires an existing key (sign, ECIES encrypt and decrypt, peer signing and partial
-      decryption) carries a grant binding, so a caller without the permission cannot learn whether
-      the key exists. Request bodies are
-      parsed before the permission check. RestrictedResource and InternalResource restrict which
+      signs with an existing key, including peer signing, carries a grant binding. Callers without
+      the bound permission cannot learn whether the key exists. TKeeper parses request bodies
+      before checking permissions. RestrictedResource and InternalResource restrict which
       classes may call a method and are verified by the build (G-BUILD-PROTECTED-CALLS); they do
       not declare route permissions, and nothing at build time or startup links a route to its
       permission.
@@ -1010,9 +1007,9 @@ guarantees:
       System and audit-sink reads remain available after initialization and require their
       permissions (G-CONTROL-PLANE). Ping, peer ID, config, system status, health, readiness,
       init, unseal, and seal are also available while sealed. Other public and peer routes return
-      `KEEPER_SEALED`, including routes for `platform-pqc`, recovery, mandates, ECIES, and dry
-      run. The unseal `reset` option restarts an unseal in progress only while sealed. Sealing a
-      running keeper requires `tkeeper.system.seal`. Unseal requires valid Shamir shares,
+      `KEEPER_SEALED`, including routes for `platform-pqc`, recovery, mandates, and dry run.
+      The unseal `reset` option restarts an unseal in progress only while sealed. Sealing a running
+      keeper requires `tkeeper.system.seal`. Unseal requires valid Shamir shares,
       PGP-wrapped custodian shares, or a successful response from the configured HSM or cloud KMS.
       Initialization rejects insufficient, duplicate, revoked, or secret PGP keys before changing
       state. TKeeper rejects a second initialization.
@@ -2451,23 +2448,6 @@ guarantees:
       fuzz:
         status: n/a
         reason: Fixtures generate their own inputs.
-
-withdrawn:
-  - id: G-ECIES
-    title: Threshold ECIES decryption
-    reason: >
-      ECIES is scheduled for removal and is neither supported nor recommended on the bedrock line.
-      Its code and tests carry no guarantee and its gaps are not closed.
-    scope:
-      - features/ecies/src/main/**
-    tests:
-      - features/ecies:ECIESOwnerPermissionTest
-      - features/ecies:DecryptGrantBindingTest
-      - features/ecies:DecryptGenerationGuardTest
-      - integration-tests/functional:ECIESTests
-      - integration-tests/performance:EciesPerformanceTest
-      - integration-tests/functional:FailureInjectionTests#corruptedEciesKeyMaterialOnOnePeerIsRejectedByDleqProof
-      - integration-tests/functional:FailureInjectionTests#maliciousCoordinatorCannotInjectInvalidEciesParticipantSet
 
 support:
   - path: src/main/*/org/exploit/keeper/constant/**

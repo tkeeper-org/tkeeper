@@ -4,7 +4,7 @@
 
 | Platform value | Provides |
 | --- | --- |
-| `ecc` | `SECP256K1`, `P256`, `ED25519`, ECDSA, FROST, BIP-340/Taproot, and ECIES |
+| `ecc` | `SECP256K1`, `P256`, `ED25519`, ECDSA, FROST, and BIP-340/Taproot |
 | `pqc` | `MLDSA44`, `MLDSA65`, `MLDSA87`, key generation, signing, import, and promotion |
 
 ## Build examples
@@ -38,7 +38,6 @@ Some features require a platform:
 | `tron` | `ecc` |
 | `xrp` | `ecc` |
 | `solana` | `ecc` |
-| `ecies` | `ecc` |
 
 Include the required platform with each feature. `x509` works with `ecc`, `pqc`, or both. The issuer key's platform must be present. The [full feature matrix](../deployment/build-and-features.md#feature-and-platform-matrix) also lists agentic payments and recovery.
 

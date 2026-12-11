@@ -11,7 +11,7 @@ Choose threshold mode when one compromised peer must not be able to sign alone. 
 
 ## Threshold guarantees
 
-Each peer stores one share and validates an operation before participating. Signing or threshold decryption completes only with enough accepted contributions. The private key is not reconstructed by the normal protocol flow.
+Each peer stores one share and validates an operation before participating. Signing completes only with enough accepted contributions. The private key is not reconstructed by the normal protocol flow.
 
 This protects against:
 
@@ -22,7 +22,7 @@ This protects against:
 
 Policy enforcement also becomes quorum-dependent when honest peers hold matching policy state and independently validate the same request. A compromised minority may approve locally but cannot complete the cryptographic operation alone.
 
-Imposter evidence is protocol-specific. FROST, GG20, and threshold ECIES can identify some invalid contributions. Threshold ML-DSA validates transcripts, but rejection during normal sampling does not establish that a peer is malicious.
+Imposter evidence is protocol-specific. FROST and GG20 can identify some invalid contributions. Threshold ML-DSA validates transcripts, but rejection during normal sampling does not establish that a peer is malicious.
 
 ## What threshold mode does not guarantee
 

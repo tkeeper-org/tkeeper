@@ -133,7 +133,7 @@ Common fields:
 | `keeper.nonce-ttl` | Persistent nonce replay retention and FIFO file TTL. Defaults to `12h` (`KEEPER_NONCE_TTL`) |
 | `keeper.mandate.max-ttl` | Maximum mandate lifetime. Defaults to the smaller of `15m` and nonce retention |
 | `keeper.mandate.max-attempts` | Maximum protocol attempts per mandate. Defaults to `12`, range `1` to `1024` |
-| `keeper.session.*` | DKG, FROST, GG20, ML-DSA, ECIES, destroy session limits |
+| `keeper.session.*` | DKG, FROST, GG20, ML-DSA, and destroy session limits |
 
 WebAuthn registration offers ES256 with the ECC platform and ML-DSA-44, ML-DSA-65, and ML-DSA-87
 with the PQC platform. Configure the RP ID and exact
@@ -578,10 +578,6 @@ keeper.session {
   mldsa {
     expire = 5m
     max-rounds = 12
-  }
-
-  ecies {
-    max-rounds = 3
   }
 }
 ```

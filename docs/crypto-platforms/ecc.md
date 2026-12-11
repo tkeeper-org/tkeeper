@@ -9,18 +9,16 @@ The `ecc` platform provides:
 - FROST signing for all curves
 - Schnorr, BIP-340, and Taproot signing for Secp256k1
 - deterministic ECC key derivation
-- ECIES support for compatible curves
 
 Features that require `ecc`:
 
 - Bitcoin, EVM, Tron, XRP, Solana, and XLM (`digital-assets`)
 - AP2 and MC VI (`agentic-payments`)
-- `ecies`
 
 `x509` uses ECDSA and Ed25519 issuer keys from this platform.
 
 Build example:
 
 ```bash
-./gradlew shadowJar -Pkeeper.features=evm,ecies -Pkeeper.platforms=ecc
+./gradlew shadowJar -Pkeeper.features=evm -Pkeeper.platforms=ecc
 ```

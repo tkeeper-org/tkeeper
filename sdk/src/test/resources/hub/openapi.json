@@ -4862,7 +4862,6 @@
             },
             "example": [
               "core",
-              "ecies",
               "mandate"
             ]
           },

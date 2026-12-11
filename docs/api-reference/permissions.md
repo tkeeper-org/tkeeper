@@ -11,8 +11,6 @@ permission. It returns the current quorum, loaded module ids, supported authorit
 tkeeper.key.{keyId}.public
 tkeeper.key.{keyId}.sign
 tkeeper.key.{keyId}.verify
-tkeeper.key.{keyId}.encrypt
-tkeeper.key.{keyId}.decrypt
 tkeeper.key.{keyId}.destroy
 ```
 

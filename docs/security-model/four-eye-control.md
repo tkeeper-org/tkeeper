@@ -43,9 +43,9 @@ registration. References and inline entries can coexist in a group. Mixed `ref` 
 in one entry are rejected. Duplicate-key checks run after resolution. The immutable descriptor
 selects `SIGNATURE` or `WEBAUTHN`, and a WebAuthn ref cannot be approved by a raw signature.
 
-`STRICT` requires approvals for every operation protected by the key policy, including signing, decrypting, rotating, refreshing, and destroying a generation.
+`STRICT` requires approvals for every operation protected by the key policy, including signing, rotating, refreshing, and destroying a generation.
 
-`LENIENT` protects key lifecycle changes: `ROTATE`, `REFRESH`, and generation destruction. Signing and decryption proceed without key-bound approvals. Initial `CREATE` has no stored key policy to enforce. A `fourEye` policy supplied during creation protects later operations. Authentication, permissions, authority policies, and audit checks still apply.
+`LENIENT` protects key lifecycle changes: `ROTATE`, `REFRESH`, and generation destruction. Signing proceeds without key-bound approvals. Initial `CREATE` has no stored key policy to enforce. A `fourEye` policy supplied during creation protects later operations. Authentication, permissions, authority policies, and audit checks still apply.
 
 ## Policy-driven approvals
 
@@ -78,7 +78,7 @@ Policy-driven approvals apply to typed signing through the selected authority. A
 
 ## Approval model
 
-Approvers sign a hash of the exact operation body. TKeeper verifies the submitted proofs before continuing to signing, DKG, destroy, or decrypt.
+Approvers sign a hash of the exact operation body. TKeeper verifies the submitted proofs before signing, generating keys, or destroying a key generation.
 
 Approval payload:
 
@@ -141,7 +141,7 @@ WebAuthn supports ES256/P-256 on the ECC platform and ML-DSA-44, ML-DSA-65, and 
 To collect approvals:
 
 1. Construct the operation with `approvals.keeperId`, a fresh nonce, timestamp, and an empty proofs list.
-2. Send `{ "type": "sign", "operation": <request> }` to `POST /v1/keeper/approvals/prepare`. Core types are `sign`, `dkg`, and `destroy`. ECIES adds `decrypt`. The caller needs primary authentication and permission for the enclosed operation. Preparation evaluates current policies without admitting the operation or consuming its nonce.
+2. Send `{ "type": "sign", "operation": <request> }` to `POST /v1/keeper/approvals/prepare`. Core types are `sign`, `dkg`, and `destroy`. The caller needs primary authentication and permission for the enclosed operation. Preparation evaluates current policies without admitting the operation or consuming its nonce.
 3. Use the returned `webAuthn[].publicKey` options with `navigator.credentials.get`. Decode the base64url challenge and credential ids into byte arrays, or use `PublicKeyCredential.parseRequestOptionsFromJSON` where supported. `userVerification` is `required`.
 4. Attach the browser's standard assertion JSON with its matching credential id and the unchanged signed `binding`:
 
@@ -198,7 +198,7 @@ Policy-bound groups apply to typed `Sign` requests. Key-bound groups apply accor
 
 | Key policy mode | Protected operations |
 | --- | --- |
-| `STRICT` | `Sign`, `ROTATE`, `REFRESH`, ECIES `Decrypt`, and `Destroy` |
+| `STRICT` | `Sign`, `ROTATE`, `REFRESH`, and `Destroy` |
 | `LENIENT` | `ROTATE`, `REFRESH`, and `Destroy` |
 
 Initial `CREATE` has no stored key policy. A `fourEye` policy included in `CREATE` starts protecting the key after generation 1 becomes active.
@@ -238,7 +238,7 @@ signature64 = base64(signature-bytes)
 
 ECDSA signatures use compact `r || s` bytes with an optional recovery-id byte. Ed25519 uses its 64-byte detached signature. ML-DSA uses the encoded detached signature for the declared parameter set.
 
-Use the `Approvable` interface with the Java SDK models `Sign`, `Generate`, `Decrypt`, and `KeyDestroyReference`:
+Use the `Approvable` interface with the Java SDK models `Sign`, `Generate`, and `KeyDestroyReference`:
 
 ```java
 var approvals = Approvals.template(
@@ -359,47 +359,6 @@ Optional request fields `policy` and `assetOwner` enter the preimage recursively
 | `REFRESH` | The active generation's policy authorizes a new generation with the same public key. The request's optional `policy` and `assetOwner` become its metadata. Material behavior depends on the algorithm and quorum mode. |
 
 For Java SDK requests, pass `KeyGenMode.CREATE`, `KeyGenMode.ROTATE`, or `KeyGenMode.REFRESH` to `Generate.builder(...)`, attach `.approvals(approvals)`, and call `hashForSigning()` before adding proofs.
-
-### ECIES decrypt
-
-ECIES encryption uses public key material and does not require approvals. Decrypt uses the key-bound policy stored with the requested generation. An omitted `generation` selects the active generation and leaves `generation` out of the preimage.
-
-Request:
-
-```json
-{
-  "keyId": "ecies-key",
-  "algorithm": "AES_GCM",
-  "generation": 3,
-  "ciphertext64": "AQIDBA==",
-  "tweak": "invoice-42",
-  "approvals": {
-    "keeperId": 1,
-    "nonce": "decrypt-unique-nonce",
-    "timestamp": 1760000000000,
-    "proofs": []
-  }
-}
-```
-
-Hash preimage:
-
-```json
-{
-  "keyId": "ecies-key",
-  "algorithm": "AES_GCM",
-  "generation": 3,
-  "ciphertext64": "AQIDBA==",
-  "tweak": "invoice-42",
-  "keeperId": 1,
-  "nonce": "decrypt-unique-nonce",
-  "timestamp": 1760000000000
-}
-```
-
-The server resolves an omitted `algorithm` to `AES_GCM` and includes that value in the preimage. Clients should send `algorithm` explicitly. A non-null `tweak` and an explicit `generation` enter the preimage.
-
-For the Java SDK, build `Decrypt` with `.generation(...)`, `.tweak(...)`, and `.approvals(approvals)`, then call `hashForSigning()`.
 
 ### Destroy
 

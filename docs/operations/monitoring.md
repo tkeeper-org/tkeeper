@@ -1,6 +1,6 @@
 # Monitoring
 
-Monitor signing and decryption outcomes alongside node readiness. A ready node can still reject or fail requests because of policy, audit, platform, or quorum state.
+Monitor signing outcomes alongside node readiness. A ready node can still reject or fail requests because of policy, audit, platform, or quorum state.
 
 Diagnose requests with API outcomes and service logs. Use infrastructure telemetry to assess hosts and networks. Signed audit events provide evidence for investigating security decisions. Retain audit evidence separately from ordinary logs.
 
@@ -10,7 +10,7 @@ Diagnose requests with API outcomes and service logs. Use infrastructure telemet
 | --- | --- | --- |
 | Node | liveness, readiness, sealed state, restart-required state | distinguishes process health from operational availability |
 | Public API | request rate, latency, status, stable error enum | shows caller-visible health |
-| Identity use | sign/decrypt outcomes by key id, authority, scheme, algorithm, and mode | finds failures isolated to an identity or crypto path |
+| Identity use | Signing outcomes by key id, authority, scheme, algorithm, and mode | finds failures isolated to an identity or crypto path |
 | Authority | invalid authority/artifact/intent and policy decisions | detects schema drift, missing features, and denied actions |
 | Quorum | peer availability, session latency, timeouts, `dead`, `imposters` | shows loss of threshold capacity or Byzantine evidence |
 | Lifecycle | create, import, promote, rotate, refresh, destroy, consistency repair | these operations change custody or key state |

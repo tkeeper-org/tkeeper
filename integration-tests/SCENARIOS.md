@@ -41,8 +41,7 @@ Run the malicious protocol-input checks with:
   --tests 'org.exploit.test.functional.FailureInjectionTests.mldsaRejectsInvalidSigningPackage' \
   --tests 'org.exploit.test.functional.FailureInjectionTests.validMLDSASigningTranscriptPasses' \
   --tests 'org.exploit.test.functional.FailureInjectionTests.mldsaSigningTranscriptRejectsMaliciousInput' \
-  --tests 'org.exploit.test.functional.FailureInjectionTests.gg20MtARejectsMaliciousInput' \
-  --tests 'org.exploit.test.functional.FailureInjectionTests.maliciousCoordinatorCannotInjectInvalidEciesParticipantSet'
+  --tests 'org.exploit.test.functional.FailureInjectionTests.gg20MtARejectsMaliciousInput'
 ```
 
 Run the in-flight FROST, GG20, and ML-DSA crash-recovery checkpoints with:
@@ -96,7 +95,7 @@ The protocol suite holds follower PREPARE and receipt collection at explicit bar
 that signing and reads continue while a registry write waits, and that fully prepared enrollment
 can commit after the writer stops and the challenge and JWT expire. The test also verifies that expiry leaves partial preparations locked and does not permit their commit.
 
-`FourEyeWebAuthnTests` covers assertion verification and replay across signing, decryption, and
+`FourEyeWebAuthnTests` covers assertion verification and replay across signing and
 lifecycle operations. `MandateTests` covers primary-authenticated preparation followed by mandate
 execution. The WebAuthn fixtures simulate authenticators. Browser UI and physical authenticator
 behavior need separate checks.

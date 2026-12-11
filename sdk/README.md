@@ -157,7 +157,6 @@ The short `Generate` constructors that omit `KeySetAuthorities` default to `arbi
 | [`approvers()`](../docs/api-reference/approvers.md) | core credential registry, exact versions, filters, and conditional metadata replacement |
 | [`mandate()`](../features/mandate/README.md) | authorize an operation for later execution |
 | `consistency()` | threshold consistency repair |
-| `ecies()` | optional encrypt/decrypt feature |
 | [`dryRun()`](../docs/signing-and-authorities/dry-run.md) | optional authority-policy evaluation without execution |
 | `compliance()` | asset inventory |
 | `expire()` | expiration indexes |

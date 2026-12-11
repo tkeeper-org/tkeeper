@@ -98,7 +98,7 @@ Response:
 { "data64": "..." }
 ```
 
-`tweak` derives a deterministic tweaked public key. Use the same tweak later when signing, verifying, encrypting, or decrypting data bound to that tweaked key.
+`tweak` derives a deterministic tweaked public key. Use the same tweak later when signing or verifying data bound to that tweaked key.
 
 ## Policy
 

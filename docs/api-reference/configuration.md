@@ -6,7 +6,7 @@ a restart after quorum promotion. Operation mandates and enrollment invitations 
 authorize it.
 
 ```json
-{"threshold":2,"total":3,"features":["core","ecies","mandate"],"authorities":["arbitrary","custom"],"sealProvider":"shamir"}
+{"threshold":2,"total":3,"features":["core","mandate"],"authorities":["arbitrary","custom"],"sealProvider":"shamir"}
 ```
 
 `threshold` and `total` describe the current stored quorum, including changes made by

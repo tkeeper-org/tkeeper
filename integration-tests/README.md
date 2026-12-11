@@ -97,10 +97,9 @@ The functional suite is split by boundary:
 | `WebAuthnApproversTests` | JWT and invitation required on finish, independent registrar and recipient, invitation scope and context substitution, invalid tokens and ceremonies, competing credential races, session quotas, durable consumption after peer/writer restart |
 | `ApproverProtocolFailureTests` | independent follower permissions and enrollment command restrictions against a forged writer, real challenge expiry, complete confirmation delivered by survivors after writer failure and restart, signing/read/health progress while peer PREPARE is held |
 | `ApproverPromotionTests` | mono registry and active WebAuthn sessions transferred without key sets, future targets offline during mono registration, promotion permissions, restored ownership indexes, and threshold mutations |
-| `FourEyeWebAuthnTests` | ES256 assertions, mixed quorum, method isolation, peer verification, nonce races, decrypt, and lifecycle policies |
+| `FourEyeWebAuthnTests` | ES256 assertions, mixed quorum, method isolation, peer verification, nonce races, and lifecycle policies |
 | `PgpSealInitTests` | Shamir shares encrypted to PGP keys at init: key-count, duplicate and invalid-key rejection without initialization, GnuPG 2.2 decryption and unseal on `keeper-9` |
 | `SealManagerTests` | seal and unseal providers |
-| `ECIESTests` | optional ECIES paths |
 
 See the [functional test sources](functional/src/test/kotlin/org/exploit/test/functional/) for the complete set.
 

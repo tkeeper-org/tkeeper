@@ -2,7 +2,7 @@
 
 TKeeper has two build-time selectors:
 
-- `keeper.features`: command types, endpoints, ECIES, and seal providers
+- `keeper.features`: command types, endpoints, and seal providers
 - `keeper.platforms`: cryptographic algorithms and protocols
 
 A usable production artifact must include at least one platform.
@@ -36,10 +36,10 @@ for artifact selection and deployment checks.
 
 ## Build a smaller artifact
 
-To include EVM signing and ECIES:
+To include EVM signing:
 
 ```bash
-./gradlew :build -Pkeeper.features=evm,ecies -Pkeeper.platforms=ecc
+./gradlew :build -Pkeeper.features=evm -Pkeeper.platforms=ecc
 ```
 
 To include only ML-DSA:
@@ -128,7 +128,6 @@ Keeper rejects `--enable-native-access=ALL-UNNAMED` at startup.
 | AP2 payment authority | `ap2` or `agentic-payments` | `ecc` |
 | MC VI payment authority | `mc-vi` or `agentic-payments` | `ecc` |
 | X.509 certificate authority | `x509` | `ecc`, `pqc`, or both |
-| ECIES | `ecies` | `ecc` |
 | Deferred operations authorized by a mandate | `mandate` (explicit opt-in, excluded from `all`) | any required crypto platform |
 | Peer share recovery | `recovery` (explicit opt-in) | `ecc`, `pqc`, or both |
 | AWS KMS seal provider | `seal-aws` | any required crypto platform |
@@ -180,7 +179,7 @@ separately from Keeper and uses its core [configuration and identity catalog API
 | Docker build | `keeper.docker.features` | `keeper.docker.platforms` |
 | Select all | `keeper.features.all=true` | `keeper.platforms.all=true` |
 
-Comma-separated selectors accept short names such as `ecies`, `ecc`, and `pqc`. `all` selects every
+Comma-separated selectors accept short names such as `evm`, `ecc`, and `pqc`. `all` selects every
 default production module in that category. Explicit features such as `recovery`, `auth-dev`, `dry-run`, and `mandate` are
 not included.
 

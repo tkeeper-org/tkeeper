@@ -17,7 +17,6 @@ TKeeper supports:
 - build-time feature selection
 - build-time cryptographic platform selection
 - ECC and ML-DSA platform support
-- optional ECIES support when the ECIES feature is built
 - optional ECC and ML-DSA peer-share recovery when the recovery feature is built
 
 ## Build-time module limits
@@ -93,6 +92,15 @@ These costs must be included in availability targets and incident runbooks.
 Quorum is not backup. Each peer has local state and independent seal dependencies. Recovery must preserve enough shares without collapsing them into one administrative failure domain.
 
 Do not assume mixed-version peer compatibility. Validate the exact upgrade path and keep the cluster on a consistent artifact, feature set, and platform set.
+
+## ECIES end of life
+
+TKeeper 5.0.0 Bedrock removes ECIES. To decrypt existing ciphertext, use a TKeeper v4 deployment
+with ECIES enabled and the original key material. For threshold keys, retain enough original
+shares to form a quorum.
+
+Before upgrading, remove `ecies` from build selectors and delete
+`keeper.session.ecies.max-rounds` from the configuration.
 
 ## Security review boundary
 

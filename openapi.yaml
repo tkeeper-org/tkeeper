@@ -7,7 +7,7 @@ info:
     JSON request bodies reject unknown properties and are limited to 10 MiB by the HTTP server.
     Digital asset, agentic payment, and PKI commands use the shared signing API.
     Enabled features add their command types and, where available, composed results.
-    Signing, composition, key generation, key destruction, encryption, and decryption responses
+    Signing, composition, key generation, and key destruction responses
     include X-OP-ID (a Keeper-assigned UUID) and X-OP-HASH64 (the Base64-encoded SHA-256 operation hash)
     once the request body has been decoded as an operation. This includes subsequent operation errors.
     Approval preparation, WebAuthn enrollment options, and operations with collected approval
@@ -32,7 +32,6 @@ tags:
   - name: TrustedDealer
   - name: Quorum
   - name: DryRun
-  - name: ECIES
   - name: Audit
   - name: Inventory
   - name: ControlPlane
@@ -705,59 +704,6 @@ paths:
         default:
           $ref: '#/components/responses/ErrorResponse'
 
-  /v1/keeper/ecies/encrypt:
-    post:
-      tags: [ECIES]
-      operationId: eciesEncrypt
-      summary: Encrypt with ECIES public key
-      description: Encryption uses the public key and does not require peer participation.
-      x-permissions:
-        template: tkeeper.key.{keyId}.encrypt
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/Encrypt'
-      responses:
-        '200':
-          description: Ciphertext
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Encrypted'
-        default:
-          $ref: '#/components/responses/ErrorResponse'
-
-  /v1/keeper/ecies/decrypt:
-    post:
-      tags: [ECIES]
-      operationId: eciesDecrypt
-      summary: Decrypt ECIES ciphertext
-      description: |
-        Decrypts in the current quorum mode.
-        Mono mode decrypts locally. Threshold mode collects peer partial decrypts and verifies DLEQ proofs.
-      x-permissions:
-        template: tkeeper.key.{keyId}.decrypt
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/Decrypt'
-      responses:
-        '200':
-          description: Plaintext
-          headers:
-            X-EXPIRES-AT:
-              $ref: '#/components/headers/ExpiresAt'
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Decrypted'
-        default:
-          $ref: '#/components/responses/ErrorResponse'
-
   /v1/keeper/compliance/inventory:
     get:
       tags: [Inventory]
@@ -1336,7 +1282,7 @@ components:
           description: Sorted unique ids of loaded modules, including core and runtime dependencies.
           items:
             type: string
-          example: [core, ecies, mandate]
+          example: [core, mandate]
         authorities:
           type: array
           uniqueItems: true
@@ -1673,7 +1619,6 @@ components:
         - INVALID_THRESHOLD
         - INVALID_TOTAL
         - INVALID_PEER_ID
-        - INVALID_CIPHERTEXT
         - INVALID_SESSION_ID
         - INVALID_REQUEST_BODY
         - INVALID_QUERY_PARAMETER
@@ -2282,7 +2227,7 @@ components:
       properties:
         type:
           type: string
-          description: Registered operation type; core provides sign, dkg, destroy, and ECIES adds decrypt.
+          description: Registered operation type. Core provides sign, dkg, and destroy.
         operation:
           type: object
           description: Exact operation request with an approval envelope and empty proofs.
@@ -2697,71 +2642,6 @@ components:
       properties:
         valid:
           type: boolean
-
-    CipherType:
-      type: string
-      enum: [AES_GCM, CHACHA20_POLY1305]
-
-    Encrypt:
-      type: object
-      additionalProperties: false
-      description: ECIES encrypt request. Encryption uses public key material.
-      required: [keyId, plaintext64]
-      properties:
-        keyId:
-          $ref: '#/components/schemas/KeyId'
-        algorithm:
-          $ref: '#/components/schemas/CipherType'
-        plaintext64:
-          $ref: '#/components/schemas/Base64'
-        tweak:
-          allOf:
-            - $ref: '#/components/schemas/Tweak'
-          nullable: true
-
-    Encrypted:
-      type: object
-      required: [ciphertext64, generation]
-      properties:
-        ciphertext64:
-          $ref: '#/components/schemas/NonEmptyBase64'
-        generation:
-          $ref: '#/components/schemas/Generation'
-
-    Decrypt:
-      type: object
-      additionalProperties: false
-      description: ECIES decrypt request. Mono mode decrypts locally; threshold mode uses peer partial decrypts.
-      required: [keyId, ciphertext64]
-      properties:
-        keyId:
-          $ref: '#/components/schemas/KeyId'
-        algorithm:
-          $ref: '#/components/schemas/CipherType'
-        generation:
-          allOf:
-            - $ref: '#/components/schemas/Generation'
-          nullable: true
-        ciphertext64:
-          $ref: '#/components/schemas/NonEmptyBase64'
-        tweak:
-          allOf:
-            - $ref: '#/components/schemas/Tweak'
-          nullable: true
-        approvals:
-          $ref: '#/components/schemas/Approvals'
-
-    Decrypted:
-      type: object
-      required: [plaintext64, imposters]
-      properties:
-        plaintext64:
-          $ref: '#/components/schemas/Base64'
-        imposters:
-          type: array
-          description: Peers that returned invalid partial decrypt proofs. Empty in mono mode.
-          items:
-            type: string
 
     AssetInventoryPage:
       type: object

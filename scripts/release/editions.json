@@ -19,8 +19,8 @@
     "image": "keeper-digital-assets",
     "title": "TKeeper Digital Assets",
     "summary": "TKeeper Digital Assets: threshold custody for digital assets",
-    "description": "TKeeper keeper peer for digital asset custody: policy-governed threshold signing of Bitcoin, EVM, Tron, XRP, Solana and Stellar transactions, with ECIES.",
-    "features": "digital-assets,ecies,mandate",
+    "description": "TKeeper keeper peer for digital asset custody: policy-governed threshold signing of Bitcoin, EVM, Tron, XRP, Solana and Stellar transactions.",
+    "features": "digital-assets,mandate",
     "platforms": "ecc",
     "modules": [
       "tkeeper",
@@ -30,7 +30,6 @@
       "tkeeper.features.digital_assets.tron",
       "tkeeper.features.digital_assets.xlm",
       "tkeeper.features.digital_assets.xrp",
-      "tkeeper.features.ecies",
       "tkeeper.features.mandate",
       "tkeeper.platform_ecc"
     ]
@@ -40,7 +39,7 @@
     "title": "TKeeper Agentic Finance",
     "summary": "TKeeper Agentic Finance: governed signing for AI agents that move digital assets",
     "description": "TKeeper keeper peer for agentic finance: everything in TKeeper AI and TKeeper Digital Assets in one peer, for agents that pay and settle on chain.",
-    "features": "agentic-payments,digital-assets,ecies,mandate",
+    "features": "agentic-payments,digital-assets,mandate",
     "platforms": "ecc",
     "modules": [
       "tkeeper",
@@ -53,7 +52,6 @@
       "tkeeper.features.digital_assets.tron",
       "tkeeper.features.digital_assets.xlm",
       "tkeeper.features.digital_assets.xrp",
-      "tkeeper.features.ecies",
       "tkeeper.features.mandate",
       "tkeeper.platform_ecc"
     ]

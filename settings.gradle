@@ -21,7 +21,6 @@ include 'features:digital-assets:xrp'
 include 'features:digital-assets:solana'
 include 'features:digital-assets:xlm'
 include 'features:authority-x509'
-include 'features:ecies'
 include 'integration-tests:failure-injection'
 
 include 'platform-ecc'

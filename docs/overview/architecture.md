@@ -49,7 +49,6 @@ Features add command types, endpoints, or seal providers:
 | `digital-assets:solana` | Solana transaction intent and composition |
 | `agentic-payments` | AP2 and MC VI mandate signing and composition |
 | `x509` | Certificate issuance intent support |
-| `ecies` | ECIES encryption and threshold decryption |
 | `seal-aws` | AWS KMS seal provider |
 | `seal-gcloud` | Google KMS seal provider |
 
@@ -61,10 +60,10 @@ Platforms supply cryptographic algorithms and are selected separately from featu
 
 | Platform | Adds |
 | --- | --- |
-| `ecc` | `SECP256K1`, `P256`, `ED25519`, ECC signing protocols, ECC key derivation, ECIES support |
+| `ecc` | `SECP256K1`, `P256`, `ED25519`, ECC signing protocols, and ECC key derivation |
 | `pqc` | `MLDSA44`, `MLDSA65`, `MLDSA87`, ML-DSA DKG, ML-DSA signing |
 
-Features that depend on a platform require that platform explicitly. Digital assets, agentic payments, X.509, and ECIES require `ecc`.
+Features that depend on a platform require that platform explicitly. Digital assets, agentic payments, and X.509 require `ecc`.
 
 ## Mono and threshold
 

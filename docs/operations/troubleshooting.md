@@ -27,7 +27,7 @@ The platform is missing from the artifact.
 
 Examples:
 
-- EVM, Bitcoin, and ECIES require `ecc`
+- EVM and Bitcoin require `ecc`
 - X.509 requires the platform of the issuer key: `ecc`, `pqc`, or both
 - ML-DSA requires `pqc`
 
