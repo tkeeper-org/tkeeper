@@ -189,11 +189,12 @@ fails or times out, the request returns `AUDIT_NOT_AVAILABLE` before the
 operation runs. An authenticated caller with seal permission can still seal
 the peer. TKeeper logs an error when auditing the emergency seal fails.
 
-If an `END` write fails, TKeeper logs the failure. It returns the successful
-result of unseal and committed key changes such as generation, import, and
-destruction. If every sink fails to write `END` for a signing request, TKeeper
-returns `AUDIT_FAILED` and withholds the signature. A `START` without an `END`
-leaves the outcome unknown.
+If no sink acknowledges `END`, TKeeper logs an error with the `requestId`.
+Unseal and routes that confirm a committed change still return their successful
+response. This includes peer DKG completion, key generation, import,
+destruction, recovery, and approver registry changes. For a signing request,
+TKeeper returns `AUDIT_FAILED` and withholds the signature. A `START` without
+its `END` leaves the outcome unknown in the audit log.
 
 ## Common problems
 

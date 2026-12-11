@@ -1427,8 +1427,8 @@ guarantees:
   - id: G-AUDIT
     title: Audited operations require an acknowledged START
     claim: >
-      With auditing enabled, TKeeper authenticates the caller and requires at least one
-      configured sink to acknowledge its START write before running an audited operation.
+      With auditing enabled, TKeeper authenticates the caller. At least one configured
+      sink must acknowledge START before TKeeper runs an audited operation.
       START records the authenticated identity, HTTP method, path, and directly observed source IP when
       available. END records the outcome and any available policy and approval details.
       Both records have distinct event IDs and share a `requestId`. Each signed record has
@@ -1436,11 +1436,15 @@ guarantees:
       unsigned records, when the peer is sealed. TKeeper signs the unseal END when the
       peer is unsealed at that phase.
       Authentication failures increment per-peer counters in memory without writing audit
-      records. Audit failure raises an alert and allows an authorized emergency seal to
-      continue. Signing requests return the signature after at least one configured sink
-      acknowledges its END write. If the END write fails, TKeeper still returns successful responses for key
-      generation, import, and destruction. A missing END leaves the outcome unknown. Init
-      stays outside audit. Records omit credentials, key material, and unseal shares.
+      records. When no sink acknowledges START or END, TKeeper logs an error with the
+      request ID. An authorized emergency seal can continue after an audit failure.
+      Signing requests return the signature only after at least one configured sink
+      acknowledges END. When no sink acknowledges END, TKeeper still confirms successful
+      unseal and committed changes to keys and the approver registry. This includes peer
+      DKG completion, key generation, import, destruction, consistency repair, integrity
+      key rotation, quorum promotion, and recovery. A START without its END leaves the
+      outcome unknown in the audit log.
+      Init stays outside audit. Records omit credentials, key material, and unseal shares.
     threats: [T-11]
     scope:
       - src/main/*/org/exploit/keeper/service/audit/**
@@ -1449,13 +1453,21 @@ guarantees:
       - src/main/*/org/exploit/keeper/factory/AuditDeviceFactory.kt
       - src/main/*/org/exploit/keeper/factory/KeeperConfigFactory.kt
       - src/main/*/org/exploit/keeper/server/ServerLauncher.kt
+      - src/main/*/org/exploit/keeper/server/KeeperRouting.kt
       - src/main/*/org/exploit/keeper/service/decorator/AuditStartDecorator.kt
       - src/main/*/org/exploit/keeper/service/decorator/ExternalAuthDecorator.kt
       - src/main/*/org/exploit/keeper/service/auth/**
+      - src/main/*/org/exploit/keeper/model/internal/transport/KeeperRequest.kt
       - src/main/*/org/exploit/keeper/controller/support/ControllerSupport.kt
+      - src/main/*/org/exploit/keeper/controller/external/**
+      - src/main/*/org/exploit/keeper/controller/internal/**
+      - platform-ecc/src/main/*/org/exploit/keeper/platform/ecc/controller/InternalKeyGenController.kt
+      - platform-pqc/src/main/*/org/exploit/keeper/platform/pqc/controller/InternalMLDSAKeyGenController.kt
+      - features/recovery/src/main/*/org/exploit/keeper/controller/external/RecoveryController.kt
     enforcement: >
-      Post-authentication audit middleware, successful writes reported by configured sinks,
-      and per-record MAC verification on the originating peer.
+      Post-authentication audit middleware, a completion policy set on each registered route,
+      successful writes reported by configured sinks, and per-record MAC verification on the
+      originating peer.
     assumptions:
       - A socket acknowledgement covers the write and flush on the Keeper side.
       - Collectors are responsible for storing and retaining received records.
