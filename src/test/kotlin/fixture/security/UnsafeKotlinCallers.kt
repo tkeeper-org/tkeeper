@@ -2,7 +2,6 @@ package fixture.security
 
 import org.exploit.keeper.service.db.RocksKeyDB
 import org.exploit.keeper.model.internal.key.IntegrityVersionState
-import org.exploit.keeper.service.db.ops.dek.DekOps
 import org.rocksdb.Transaction
 
 class KotlinDirectCaller {
@@ -14,5 +13,6 @@ class KotlinReferenceCaller {
 }
 
 class KotlinDefaultCaller {
-    fun invoke(db: RocksKeyDB, ops: DekOps) = db.writeIdentityIntegrityKey(Byte.MIN_VALUE, byteArrayOf(), byteArrayOf(), ops)
+    fun invoke(db: RocksKeyDB, tx: Transaction) =
+        db.writeIdentityIntegrityKey(tx, Byte.MIN_VALUE, byteArrayOf(), byteArrayOf())
 }
