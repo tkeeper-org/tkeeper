@@ -9,7 +9,7 @@ Before promotion, configure the source with peers `2` through `total`. Initializ
 Call the source node with `tkeeper.quorum.promote`:
 
 ```http
-POST /v2/keeper/quorum/promote
+POST /v3/cluster/promote
 ```
 
 For a `2-of-3` quorum:

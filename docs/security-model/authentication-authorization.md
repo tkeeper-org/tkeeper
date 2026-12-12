@@ -211,7 +211,7 @@ another provider is a different identity. The subject is what TKeeper records an
 - the subject bound into a mandate, and the check that the mandate's subject matches the
   caller when peers co-sign it;
 - the initiator of a WebAuthn approver registration, which only that subject can finish;
-- `GET /v1/keeper/control/me`.
+- `GET /v3/control/me`.
 
 One entry may omit the prefix and keeps `sub` unchanged. Add new issuers with a prefix and
 leave the existing one without, so existing subjects do not change. A token from the entry
@@ -235,7 +235,7 @@ claims.permissions.limit = ["tkeeper.key.agent-*.sign", "-tkeeper.key.agent-trea
 Use it so that the identity provider of a partner or an agent cannot grant administrative permissions,
 whatever it puts into its tokens. Every peer validates forwarded tokens with its own
 configuration and applies its own limit, so use the same `auth.jwt` configuration on all peers.
-`GET /v1/keeper/control/me` returns the limit as `limit` next to `permissions`.
+`GET /v3/control/me` returns the limit as `limit` next to `permissions`.
 
 Approvals do not come from tokens. They are signatures from the approvers named in the Edict
 policy, so adding an issuer does not let its users approve operations.
@@ -368,6 +368,6 @@ permission: `Missing permission: tkeeper.key.hot-wallet.sign`. Check negative
 permissions, `auth.jwt.claims.permissions.deny` and the issuer's `permissions.limit` too. A matching negative permission rejects the request
 even when a broad grant matches.
 
-`GET /v1/keeper/control/me` returns the permissions TKeeper resolved for the token, including local
+`GET /v3/control/me` returns the permissions TKeeper resolved for the token, including local
 deny entries, and the issuer's `limit` when one is set. Values ignored by the claim, prefix, or
 namespace rules do not appear there.

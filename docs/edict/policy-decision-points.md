@@ -106,7 +106,7 @@ signing response to the PDP request.
    data64 = Base64(SHA-256(concat(prefix, unsignedBody)))
    ```
 
-5. Look up the Keeper address for `peerId` in your trusted peer list. Send an authenticated `POST /v2/keeper/integrity/verify` to that Keeper with `data64` and the received `signature64`. The example produces this body.
+5. Look up the Keeper address for `peerId` in your trusted peer list. Send an authenticated `POST /v3/integrity/verify` to that Keeper with `data64` and the received `signature64`. The example produces this body.
 
    ```json
    {

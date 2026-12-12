@@ -356,7 +356,7 @@
         },
         "x-keeper-operation": {
           "method": "POST",
-          "path": "/v2/keeper/dkg"
+          "path": "/v3/identity/generate"
         }
       }
     },
@@ -425,7 +425,7 @@
         },
         "x-keeper-operation": {
           "method": "POST",
-          "path": "/v2/keeper/dkg"
+          "path": "/v3/identity/generate"
         }
       }
     },
@@ -494,7 +494,7 @@
         },
         "x-keeper-operation": {
           "method": "POST",
-          "path": "/v2/keeper/dkg"
+          "path": "/v3/identity/generate"
         }
       }
     },
@@ -585,7 +585,7 @@
         },
         "x-keeper-operation": {
           "method": "POST",
-          "path": "/v1/keeper/destroy"
+          "path": "/v3/identity/generations/destroy"
         }
       }
     },
@@ -625,7 +625,7 @@
         },
         "x-keeper-operation": {
           "method": "POST",
-          "path": "/v2/keeper/storage/store"
+          "path": "/v3/identity/import"
         }
       }
     },
@@ -676,7 +676,7 @@
         },
         "x-keeper-operation": {
           "method": "POST",
-          "path": "/v2/keeper/quorum/promote"
+          "path": "/v3/cluster/promote"
         }
       }
     },
@@ -738,7 +738,7 @@
         },
         "x-keeper-operation": {
           "method": "GET",
-          "path": "/v1/keeper/publicKey"
+          "path": "/v3/identity/{keyId}/public"
         }
       }
     },
@@ -873,7 +873,7 @@
         },
         "x-keeper-operation": {
           "method": "POST",
-          "path": "/v2/keeper/sign"
+          "path": "/v3/commands/sign"
         }
       }
     },
@@ -962,7 +962,7 @@
         },
         "x-keeper-operation": {
           "method": "POST",
-          "path": "/v2/keeper/compose"
+          "path": "/v3/commands/compose"
         }
       }
     },
@@ -1008,7 +1008,7 @@
         },
         "x-keeper-operation": {
           "method": "POST",
-          "path": "/v2/keeper/sign/verify"
+          "path": "/v3/signatures/verify"
         }
       }
     },
@@ -1054,7 +1054,7 @@
         },
         "x-keeper-operation": {
           "method": "POST",
-          "path": "/v1/keeper/emulate"
+          "path": "/v3/commands/evaluate"
         }
       }
     },
@@ -1130,7 +1130,7 @@
         },
         "x-keeper-operation": {
           "method": "GET",
-          "path": "/v1/keeper/control/identities"
+          "path": "/v3/identity"
         }
       }
     },
@@ -1204,7 +1204,7 @@
         },
         "x-keeper-operation": {
           "method": "GET",
-          "path": "/v1/keeper/control/identities/authority"
+          "path": "/v3/identity/{keyId}/authority"
         }
       }
     },
@@ -1951,7 +1951,7 @@
         },
         "x-keeper-operation": {
           "method": "POST",
-          "path": "/v1/keeper/approvers"
+          "path": "/v3/approvers"
         }
       },
       "get": {
@@ -2041,7 +2041,7 @@
         },
         "x-keeper-operation": {
           "method": "GET",
-          "path": "/v1/keeper/approvers"
+          "path": "/v3/approvers"
         }
       }
     },
@@ -2090,7 +2090,7 @@
         },
         "x-keeper-operation": {
           "method": "GET",
-          "path": "/v1/keeper/approvers/{ref}"
+          "path": "/v3/approvers/{ref}"
         }
       }
     },
@@ -2152,7 +2152,7 @@
         },
         "x-keeper-operation": {
           "method": "PUT",
-          "path": "/v1/keeper/approvers/{ref}/metadata"
+          "path": "/v3/approvers/{ref}/metadata"
         }
       }
     },
@@ -2525,7 +2525,7 @@
         },
         "x-keeper-operation": {
           "method": "GET",
-          "path": "/v1/keeper/compliance/inventory"
+          "path": "/v3/inventory"
         }
       }
     },
@@ -2576,7 +2576,7 @@
         },
         "x-keeper-operation": {
           "method": "POST",
-          "path": "/v1/keeper/audit/verify"
+          "path": "/v3/audit/verify"
         }
       }
     },
@@ -2630,7 +2630,7 @@
         },
         "x-keeper-operation": {
           "method": "POST",
-          "path": "/v1/keeper/audit/verify/batch"
+          "path": "/v3/audit/verify"
         }
       }
     },
@@ -2707,7 +2707,7 @@
         },
         "x-keeper-operation": {
           "method": "GET",
-          "path": "/v1/keeper/expires"
+          "path": "/v3/expirations"
         }
       }
     },
@@ -2761,7 +2761,7 @@
         },
         "x-keeper-operation": {
           "method": "GET",
-          "path": "/v1/keeper/expires/apply"
+          "path": "/v3/expirations"
         }
       }
     },
@@ -2815,7 +2815,7 @@
         },
         "x-keeper-operation": {
           "method": "GET",
-          "path": "/v1/keeper/expires/process"
+          "path": "/v3/expirations"
         }
       }
     },
@@ -2862,7 +2862,7 @@
         },
         "x-keeper-operation": {
           "method": "GET",
-          "path": "/v1/keeper/expires/expired"
+          "path": "/v3/expirations/expired"
         }
       }
     },
@@ -2903,7 +2903,7 @@
         },
         "x-keeper-operation": {
           "method": "GET",
-          "path": "/v2/keeper/config"
+          "path": "/v3/system/config"
         }
       }
     },
@@ -2944,7 +2944,7 @@
         },
         "x-keeper-operation": {
           "method": "GET",
-          "path": "/v1/keeper/system/status"
+          "path": "/v3/system/status"
         }
       }
     },
@@ -2978,7 +2978,7 @@
         },
         "x-keeper-operation": {
           "method": "GET",
-          "path": "/v1/keeper/system/health"
+          "path": "/healthz"
         }
       }
     },
@@ -3020,7 +3020,7 @@
         },
         "x-keeper-operation": {
           "method": "GET",
-          "path": "/v1/keeper/system/ready"
+          "path": "/readyz"
         }
       }
     },
@@ -3090,7 +3090,7 @@
         },
         "x-keeper-operation": {
           "method": "POST",
-          "path": "/v1/keeper/system/init"
+          "path": "/v3/system/init"
         }
       }
     },
@@ -3141,7 +3141,7 @@
         },
         "x-keeper-operation": {
           "method": "POST",
-          "path": "/v1/keeper/system/unseal"
+          "path": "/v3/system/unseal"
         }
       }
     },
@@ -3181,8 +3181,8 @@
           }
         },
         "x-keeper-operation": {
-          "method": "GET",
-          "path": "/v1/keeper/system/unseal"
+          "method": "POST",
+          "path": "/v3/system/unseal/auto"
         }
       }
     },
@@ -3216,7 +3216,7 @@
         },
         "x-keeper-operation": {
           "method": "POST",
-          "path": "/v1/keeper/system/seal"
+          "path": "/v3/system/seal"
         }
       }
     },
@@ -3257,7 +3257,7 @@
         },
         "x-keeper-operation": {
           "method": "GET",
-          "path": "/v1/keeper/ping"
+          "path": "/v3/system/ping"
         }
       }
     },
@@ -3298,7 +3298,7 @@
         },
         "x-keeper-operation": {
           "method": "GET",
-          "path": "/v1/keeper/peerId"
+          "path": "/v3/system/peer"
         }
       }
     },
@@ -3332,7 +3332,7 @@
         },
         "x-keeper-operation": {
           "method": "POST",
-          "path": "/v1/keeper/integrity/rotate"
+          "path": "/v3/integrity/rotate"
         },
         "description": "All Keeper peers must be restarted after successful integrity-key rotation before key operations resume. This endpoint does not restart processes."
       }
@@ -3384,7 +3384,7 @@
         },
         "x-keeper-operation": {
           "method": "POST",
-          "path": "/v2/keeper/integrity/verify"
+          "path": "/v3/integrity/verify"
         }
       }
     },
@@ -3433,7 +3433,7 @@
         },
         "x-keeper-operation": {
           "method": "POST",
-          "path": "/v1/keeper/consistency/fix"
+          "path": "/v3/cluster/repair"
         }
       }
     },
@@ -3484,7 +3484,7 @@
         },
         "x-keeper-operation": {
           "method": "POST",
-          "path": "/v1/keeper/recovery/recover"
+          "path": "/v3/cluster/recover"
         }
       }
     },
@@ -3525,7 +3525,7 @@
         },
         "x-keeper-operation": {
           "method": "GET",
-          "path": "/v1/keeper/control/auth/config"
+          "path": "/v3/control/auth/config"
         }
       }
     },
@@ -3566,7 +3566,7 @@
         },
         "x-keeper-operation": {
           "method": "GET",
-          "path": "/v1/keeper/control/system"
+          "path": "/v3/control/system"
         }
       }
     },
@@ -3607,7 +3607,7 @@
         },
         "x-keeper-operation": {
           "method": "GET",
-          "path": "/v1/keeper/control/capabilities"
+          "path": "/v3/control/capabilities"
         }
       }
     },
@@ -3648,7 +3648,7 @@
         },
         "x-keeper-operation": {
           "method": "GET",
-          "path": "/v1/keeper/control/audit/sinks"
+          "path": "/v3/control/audit/sinks"
         }
       }
     },
@@ -3689,7 +3689,7 @@
         },
         "x-keeper-operation": {
           "method": "GET",
-          "path": "/v1/keeper/control/me"
+          "path": "/v3/control/me"
         }
       }
     },
@@ -8046,7 +8046,7 @@
           "permissions": {
             "type": "array",
             "maxItems": 1024,
-            "description": "Permission patterns Keeper resolved for the bearer token through `GET /v1/keeper/control/me`, including negative entries prefixed with `-`. Keeper applies its `auth.jwt.claims` settings, so Hub never reads permission claims itself.",
+            "description": "Permission patterns Keeper resolved for the bearer token through `GET /v3/control/me`, including negative entries prefixed with `-`. Keeper applies its `auth.jwt.claims` settings, so Hub never reads permission claims itself.",
             "items": {
               "type": "string"
             }

@@ -135,8 +135,9 @@ guarantees:
       dealer-import permissions are independent. If a grant-bound operation is denied, the key
       state and nonce remain unchanged. When auditing applies, TKeeper records the denial. The
       error response omits secret material. An internal route that accepts forwarded actor
-      credentials enforces the same permissions within the issuer limit. Probes for ping, auth
-      config, health, and readiness are unauthenticated. The peer ID, config, capabilities, system
+      credentials enforces the same permissions within the issuer limit. Only GET requests to the
+      exact ping, auth config, health, and readiness routes are unauthenticated; any other method
+      or unmatched path on those addresses requires credentials. The peer ID, config, capabilities, system
       status, and integrity verification routes are exempt from the actor permission check. The
       `me` endpoint identifies the authenticated caller, and the identity list includes only keys
       for which the caller has `tkeeper.key.<id>.sign`. A WebAuthn invitation authorizes
@@ -205,6 +206,8 @@ guarantees:
           - tkeeper:RouteInventoryTest#every route registered through KeeperRouting has an access entry
           - tkeeper:RouteInventoryTest#caller missing the required permission is denied on every protected route without a store write
           - tkeeper:RouteInventoryTest#internal routes receive the forwarded actor exactly when they act for the caller
+          - tkeeper:RouteInventoryTest#public routes reject a caller without credentials except the anonymous probes
+          - tkeeper:RouteInventoryTest#anonymous probe paths require credentials for any other method
           - tkeeper:InternalActorFallbackTest
           - tkeeper:IdentityCatalogDisclosureTest
           - features/mandate:MandatePermissionSideEffectTest
@@ -219,8 +222,8 @@ guarantees:
     claim: >
       Outside development mode, internal routes require TLS. With mTLS, TKeeper requires a client
       certificate from the configured CA, the client authentication EKU, and the matching SPKI pin
-      if one is configured for that peer. Except for `/v1/health/**` and
-      `/v1/integrity/publicKey`, requests and authenticated responses are signed. Request
+      if one is configured for that peer. Except for `/v3/peer/health/status` and
+      `/v3/peer/integrity/public`, requests and authenticated responses are signed. Request
       signatures bind the sender and recipient, HTTP method and path, query, timestamp, nonce, and
       body. When included, actor credentials and the operation ID are also bound. Response
       signatures bind both peers, the request hash and nonce, and the status, `Content-Type`, and
@@ -1429,8 +1432,11 @@ guarantees:
     claim: >
       With auditing enabled, TKeeper authenticates the caller. At least one configured
       sink must acknowledge START before TKeeper runs an audited operation.
-      START records the authenticated identity, HTTP method, path, and directly observed source IP when
-      available. END records the outcome and any available policy and approval details.
+      START records the route's declared event name, the authenticated identity, HTTP method, path,
+      and directly observed source IP when available. Every registered route declares its event
+      name; names are dotted lowercase identifiers checked when the owning module loads them.
+      Init, system status, health, readiness, ping, `/v3/control/**` reads, and the peer health and
+      integrity public key routes are unaudited. END records the outcome and any available policy and approval details.
       Both records have distinct event IDs and share a `requestId`. Each signed record has
       a MAC over its canonical event and MAC key version. Only seal and unseal can emit
       unsigned records, when the peer is sealed. TKeeper signs the unseal END when the
@@ -1450,6 +1456,14 @@ guarantees:
       - src/main/*/org/exploit/keeper/service/audit/**
       - src/main/*/org/exploit/keeper/model/audit/**
       - src/main/*/org/exploit/keeper/config/audit/**
+      - src/main/*/org/exploit/keeper/constant/crypto/audit/**
+      - platform-ecc/src/main/*/org/exploit/keeper/platform/ecc/constant/AuditEvents.kt
+      - platform-pqc/src/main/*/org/exploit/keeper/platform/pqc/constant/AuditEvents.kt
+      - features/recovery/src/main/*/org/exploit/keeper/constant/AuditEvents.kt
+      - features/recovery/ecc/src/main/*/org/exploit/keeper/module/recovery/ecc/constant/AuditEvents.kt
+      - features/recovery/pqc/src/main/*/org/exploit/keeper/module/recovery/pqc/constant/AuditEvents.kt
+      - features/mandate/src/main/*/org/exploit/keeper/mandate/constant/AuditEvents.kt
+      - features/dry-run/src/main/*/org/exploit/keeper/emulator/constant/AuditEvents.kt
       - src/main/*/org/exploit/keeper/factory/AuditDeviceFactory.kt
       - src/main/*/org/exploit/keeper/factory/KeeperConfigFactory.kt
       - src/main/*/org/exploit/keeper/server/ServerLauncher.kt
@@ -1485,6 +1499,8 @@ guarantees:
           - tkeeper:AuditLineIntegrityTest
           - tkeeper:ControllerAuditFailureTest
           - tkeeper:AuditSecretExclusionTest
+          - tkeeper:AuditEventNameTest
+          - tkeeper:RouteInventoryTest#every route declares an audit event and only probes and metadata reads stay unaudited
           - integration-tests/functional:LegacyStorageMigrationTests#v211V1KeyStorageMigratesOnceBeforeRefreshAndRotate
       fuzz:
         status: covered

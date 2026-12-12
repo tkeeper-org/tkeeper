@@ -2,7 +2,7 @@
 
 Permissions are explicit strings. Most key permissions are scoped by key id.
 
-`GET /v2/keeper/config` requires primary authentication without any additional
+`GET /v3/system/config` requires primary authentication without any additional
 permission. It returns the current quorum, loaded module ids, supported authority types, and seal provider id.
 
 ## Key permissions

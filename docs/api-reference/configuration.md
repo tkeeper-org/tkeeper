@@ -1,6 +1,6 @@
 # Keeper configuration
 
-`GET /v2/keeper/config` requires primary authentication and no additional permission.
+`GET /v3/system/config` requires primary authentication and no additional permission.
 It is available after initialization, including while the Keeper is sealed or needs
 a restart after quorum promotion. Operation mandates and enrollment invitations cannot
 authorize it.
@@ -27,13 +27,13 @@ a key or grant access to one.
 
 ## Identity catalog
 
-`GET /v1/keeper/control/identities?lastSeen=<keyId>&limit=50` lists active identities
+`GET /v3/identity?lastSeen=<keyId>&limit=50` lists active identities
 the caller may sign with. The default page size is 50 and the maximum is 100.
 The response contains `items` and `nextCursor`. Pass a non-null cursor as the next
 request's `lastSeen`. Sealed Keepers reject catalog requests. Tampered identities and
 identities without active key material are excluded.
 
-`GET /v1/keeper/control/identities/authority?keyId=<keyId>&authorityId=<authorityId>` returns the
+`GET /v3/identity/{keyId}/authority?authorityId=<authorityId>` returns the
 attached authority's id, type, version, description, and command JSON Schema. The caller
 needs `tkeeper.key.<keyId>.sign`. Unknown or unattached authorities are rejected.
 The schema describes command input. Keeper evaluates the policy to determine whether the command may execute.

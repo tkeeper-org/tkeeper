@@ -9,7 +9,7 @@ In threshold mode, TKeeper splits the key into peer shares and distributes them 
 Endpoint:
 
 ```http
-POST /v2/keeper/storage/store
+POST /v3/identity/import
 ```
 
 Body:

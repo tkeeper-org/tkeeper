@@ -141,7 +141,7 @@ WebAuthn supports ES256/P-256 on the ECC platform and ML-DSA-44, ML-DSA-65, and 
 To collect approvals:
 
 1. Construct the operation with `approvals.keeperId`, a fresh nonce, timestamp, and an empty proofs list.
-2. Send `{ "type": "sign", "operation": <request> }` to `POST /v1/keeper/approvals/prepare`. Core types are `sign`, `dkg`, and `destroy`. The caller needs primary authentication and permission for the enclosed operation. Preparation evaluates current policies without admitting the operation or consuming its nonce.
+2. Send `{ "type": "sign", "operation": <request> }` to `POST /v3/approvals/prepare`. Core types are `sign`, `dkg`, and `destroy`. The caller needs primary authentication and permission for the enclosed operation. Preparation evaluates current policies without admitting the operation or consuming its nonce.
 3. Use the returned `webAuthn[].publicKey` options with `navigator.credentials.get`. Decode the base64url challenge and credential ids into byte arrays, or use `PublicKeyCredential.parseRequestOptionsFromJSON` where supported. `userVerification` is `required`.
 4. Attach the browser's standard assertion JSON with its matching credential id and the unchanged signed `binding`:
 

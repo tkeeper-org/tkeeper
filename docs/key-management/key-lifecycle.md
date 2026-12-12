@@ -5,7 +5,7 @@ The key id is the logical identity. A generation is the version of cryptographic
 Create, rotate, and refresh all use the same endpoint:
 
 ```http
-POST /v2/keeper/dkg
+POST /v3/identity/generate
 ```
 
 Body:
@@ -81,9 +81,9 @@ A legacy storage upgrade moves existing generations without changing their key m
 ## Public key
 
 ```http
-GET /v1/keeper/publicKey?keyId=deployment-signing
-GET /v1/keeper/publicKey?keyId=deployment-signing&generation=1
-GET /v1/keeper/publicKey?keyId=deployment-signing&tweak=user-42
+GET /v3/identity/deployment-signing/public
+GET /v3/identity/deployment-signing/public?generation=1
+GET /v3/identity/deployment-signing/public?tweak=user-42
 ```
 
 Required permission:
@@ -134,7 +134,7 @@ If both `apply` and `process` are set, `process` must be later than `apply`.
 ## Destroy
 
 ```http
-POST /v1/keeper/destroy
+POST /v3/identity/generations/destroy
 ```
 
 Body:
@@ -167,7 +167,7 @@ In threshold mode, destroy is coordinated across peers. Commit and cancellation 
 ## Consistency fix
 
 ```http
-POST /v1/keeper/consistency/fix?keyId=deployment-signing
+POST /v3/cluster/repair?keyId=deployment-signing
 ```
 
 Required permission:
@@ -189,11 +189,9 @@ TKeeper keeps an index for keys that are close to `apply` or `process` expiry.
 Endpoints:
 
 ```http
-GET /v1/keeper/expires?type=apply&windowSec=86400
-GET /v1/keeper/expires?type=process&from=1760000000&to=1760086400
-GET /v1/keeper/expires/apply?windowSec=86400
-GET /v1/keeper/expires/process?windowSec=86400
-GET /v1/keeper/expires/expired?type=apply
+GET /v3/expirations?type=apply&windowSec=86400
+GET /v3/expirations?type=process&from=1760000000&to=1760086400
+GET /v3/expirations/expired?type=apply
 ```
 
 Required permission:

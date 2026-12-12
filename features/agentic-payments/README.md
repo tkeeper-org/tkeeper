@@ -70,7 +70,7 @@ expiry at presentation time and merchant-signature verification belong to the
 credential verifier. Parsing a merchant JWT here establishes its content binding,
 not the merchant's identity. Composer does not authenticate parent credentials.
 
-`POST /v2/keeper/compose` accepts the same `Sign` request as `/v2/keeper/sign`.
+`POST /v3/commands/compose` accepts the same `Sign` request as `/v3/commands/sign`.
 It uses the same authority, approval and signing pipeline, then returns:
 
 ```json
@@ -92,7 +92,7 @@ credentials bound by `sd_hash`. Keeper cannot reconstruct that chain from a hash
 Composer returns the disclosures supplied in the request. Select the recipient-appropriate disclosures
 when presenting the credential.
 
-`/v2/keeper/sign` still returns the raw Keeper signature. Compose falls back to that
+`/v3/commands/sign` still returns the raw Keeper signature. Compose falls back to that
 response for command types without a registered Composer. The SDK exposes
 `signature().compose(request)` as JSON and `signature().compose(request, Response.class)`
 for typed responses (`PaymentCredential` or `ThresholdSignature`, respectively).

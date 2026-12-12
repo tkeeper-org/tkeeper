@@ -1,5 +1,7 @@
 # API reference
 
+`/v3/**` is the stable HTTP API.
+
 Read:
 
 - [OpenAPI](openapi.md)

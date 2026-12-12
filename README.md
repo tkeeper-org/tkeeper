@@ -24,8 +24,8 @@ TKeeper manages cryptographic identities for AI agents, services, and other auto
 3. The request must satisfy the key's controls, including any required approvals. In threshold mode, enough peers must accept the request and contribute to the signature.
 4. The receiving system verifies the expected key, signature, and signed action, checks freshness and replay rules, then executes the action (for example, broadcasting the transaction). See the [verifier contract](docs/overview/governed-cryptographic-identity.md#verifier-contract).
 
-`POST /v2/keeper/sign` returns a signature.
-`POST /v2/keeper/compose` runs the same checks and returns a signed transaction or payment credential for supported command types. Other types return the raw signature. See [Signing and Authorities](docs/signing-and-authorities/README.md) for requests and policy.
+`POST /v3/commands/sign` returns a signature.
+`POST /v3/commands/compose` runs the same checks and returns a signed transaction or payment credential for supported command types. Other types return the raw signature. See [Signing and Authorities](docs/signing-and-authorities/README.md) for requests and policy.
 
 Raw `arbitrary` signing has no intent policy and is disabled by default.
 

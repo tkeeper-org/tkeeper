@@ -46,7 +46,7 @@ Keeper starts the internal API when the stored quorum is threshold or when peers
 
 ## Coordinator
 
-Coordinator-enabled nodes accept signing, composition, and DKG requests that start sessions. A non-coordinator returns `NOT_COORDINATOR` for both `/v2/keeper/sign` and `/v2/keeper/compose` before policy evaluation. It can still participate in threshold sessions started by another peer.
+Coordinator-enabled nodes accept signing, composition, and DKG requests that start sessions. A non-coordinator returns `NOT_COORDINATOR` for both `/v3/commands/sign` and `/v3/commands/compose` before policy evaluation. It can still participate in threshold sessions started by another peer.
 
 Turn off coordinator endpoints on a peer:
 

@@ -1,9 +1,9 @@
 # Audit logging
 
-Audit logs use newline-delimited JSON. Format 6 records a request in two phases
+Audit logs use newline-delimited JSON. Format 7 records a request in two phases
 with a shared `requestId` and a unique `id` per line.
 
-- `START` records the operation, authenticated principal, HTTP method and path, and
+- `START` records the event name, authenticated principal, HTTP method and path, and
   the IP address of the connection to the peer. IP addresses can identify clients
   or proxies. The record omits the source port, forwarded addresses, query
   parameters, credentials, and request body.
@@ -16,6 +16,12 @@ with a shared `requestId` and a unique `id` per line.
 peer requests, it identifies the peer. The optional `auth.actor` identifies the
 external principal when a peer forwards that identity.
 
+`event` is a stable dotted name for the operation, such as `command.sign`,
+`identity.generate` or `system.unseal`. Peer-to-peer requests use the `peer.`
+prefix, such as `peer.ecc.frost.init`. The name does not change when the route
+changes. For signing and dry-run requests, `END` adds `command.type` and
+`command.authorityId`. For key generation, `END` adds `context.mode`.
+
 A signed line contains `event` and `proof`. The proof contains the key version and
 the Base64 MAC. The MAC covers the canonical event and key version. Lifecycle
 requests for seal and unseal can emit `{"event": {...}, "unsigned": true}` while
@@ -23,7 +29,7 @@ the peer is sealed. TKeeper signs the unseal `END` when the peer is unsealed at
 that phase. Seal and unseal omit the body MAC and unseal shares.
 
 Audit covers authenticated public and peer operations. Exclusions include
-init and system status, health and ping, alerts, and control-plane routes.
+init and system status, health, readiness and ping, and `/v3/control/**` reads.
 Unmatched routes and the public key used to bootstrap peer authentication
 are also outside audit. The peer ID and configuration reads run without audit
 while the peer is sealed.
@@ -31,7 +37,7 @@ while the peer is sealed.
 An authentication failure increments one of two counters on the receiving peer.
 The counters cover external and internal requests and reset when the process
 restarts. Read them as `authenticationFailures` via
-`GET /v1/keeper/control/audit/sinks` with `tkeeper.control.sinks`. The counters
+`GET /v3/control/audit/sinks` with `tkeeper.control.sinks`. The counters
 store totals without client identifiers or per-request entries.
 
 Registry writes add `context.approverRef` and `context.metadataRevision` to
@@ -109,28 +115,17 @@ selects the verifier from the fields in the line and the event format.
 
 | Line | Format | Key used for verification |
 | --- | --- | --- |
-| `proof` | `event.formatVersion: 6` | Internal integrity key at `proof.macKeyVersion`. |
-| `unsigned: true` | `event.formatVersion: 6` | Returns `valid: false`. |
+| `proof` | `event.formatVersion: 7` or `6` | Internal integrity key at `proof.macKeyVersion`. |
+| `unsigned: true` | `event.formatVersion: 7` or `6` | Returns `valid: false`. |
 | `mac` | `event.formatVersion: 5` | Internal integrity key at `event.macKeyVersion`. |
 | `signature` | No `formatVersion` | Historical identity public key at `event.integrityKeyVersion`. |
 
 Identity signatures require support for the original signature algorithm.
-An unsupported format version returns `valid: false`. A batch can mix
+An unsupported format version returns `valid: false`. A request can mix
 current and archived lines.
 
-Verify one audit line:
-
 ```http
-POST /v1/keeper/audit/verify
-```
-
-Send the complete NDJSON line as the JSON request body. The response is
-`{"valid": true}` if the proof verifies.
-
-Verify a batch:
-
-```http
-POST /v1/keeper/audit/verify/batch
+POST /v3/audit/verify
 ```
 
 Send the lines as the `logs` array. The response maps each event ID to its
@@ -148,7 +143,7 @@ tkeeper.audit.log.verify
 Rotate the peer's identity and internal integrity keys:
 
 ```http
-POST /v1/keeper/integrity/rotate
+POST /v3/integrity/rotate
 ```
 
 Required permission:
@@ -172,7 +167,7 @@ peers that trusted the earlier key reject responses signed with its replacement.
 Peers expose their current integrity public key on the internal API:
 
 ```http
-GET /v1/integrity/publicKey
+GET /v3/peer/integrity/public
 ```
 
 Response:

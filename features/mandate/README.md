@@ -7,7 +7,7 @@ Select `mandate` explicitly with `-Pkeeper.features=mandate` for a JAR build or
 
 ## Issue a mandate
 
-Send `POST /v1/keeper/mandate` to the coordinator over TLS with a valid primary credential. With JWT authentication, use `X-JWT-TOKEN`. A mandate cannot issue another mandate.
+Send `POST /v3/mandates` to the coordinator over TLS with a valid primary credential. With JWT authentication, use `X-JWT-TOKEN`. A mandate cannot issue another mandate.
 
 The request contains a registered operation type, the normal operation body, and an expiration timestamp in Unix milliseconds. Core operation types are `sign`, `dkg`, and `destroy`.
 
@@ -57,7 +57,7 @@ Submit the normal operation body to its existing endpoint with `X-KEEPER-MANDATE
 
 The signed scope includes the operation type, key ID, exact permission, and a hash of all semantic operation fields. The approval envelope is excluded so proofs can be collected after issuance. Current policies and every required approval group are checked again before admission.
 
-For WebAuthn, call `POST /v1/keeper/approvals/prepare` with the primary JWT and the operation's
+For WebAuthn, call `POST /v3/approvals/prepare` with the primary JWT and the operation's
 permission, then attach the returned binding and browser assertion to the operation. The mandate
 cannot authorize preparation or registry endpoints. Execute the completed operation with the
 mandate credential. Failed approval checks leave it available for a corrected submission; the

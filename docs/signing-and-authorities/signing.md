@@ -1,13 +1,13 @@
 # Signing
 
-`POST /v2/keeper/sign` returns a signature for a command accepted by the key's authority. Signing also requires caller permission and any configured approvals, audit, lifecycle, and quorum checks.
+`POST /v3/commands/sign` returns a signature for a command accepted by the key's authority. Signing also requires caller permission and any configured approvals, audit, lifecycle, and quorum checks.
 
 ## Endpoints
 
 ```http
-POST /v2/keeper/sign
-POST /v2/keeper/sign/verify
-POST /v2/keeper/compose
+POST /v3/commands/sign
+POST /v3/signatures/verify
+POST /v3/commands/compose
 ```
 
 Required permissions:

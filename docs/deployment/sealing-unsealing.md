@@ -5,7 +5,7 @@ TKeeper starts sealed. While sealed, most public endpoints reject the request wi
 Manual unseal:
 
 ```http
-POST /v1/keeper/system/unseal
+POST /v3/system/unseal
 ```
 
 One share:
@@ -49,7 +49,7 @@ When enough shares are submitted, `ready` becomes `true`.
 Seal again:
 
 ```http
-POST /v1/keeper/system/seal
+POST /v3/system/seal
 ```
 
 Required permissions:
@@ -83,7 +83,7 @@ keeper.providers {
 
 `auto-unseal` applies to automatic providers. Manual Shamir unseal uses submitted shares.
 
-For automatic providers, `GET /v1/keeper/system/unseal` asks the selected provider to decrypt TKeeper's internal master key. That is how HSM, AWS KMS, and Google KMS unseal without submitted shares.
+For automatic providers, `POST /v3/system/unseal/auto` asks the selected provider to decrypt TKeeper's internal master key. That is how HSM, AWS KMS, and Google KMS unseal without submitted shares.
 
 ## Shamir provider
 
@@ -104,11 +104,11 @@ keeper.providers {
 
 Behavior:
 
-- `/v1/keeper/system/init` returns Shamir unseal shares
+- `/v3/system/init` returns Shamir unseal shares
 - `total` is the number of shares and `threshold` is the number needed to unseal; the defaults are `3` and `2`
 - init can encrypt each share to a custodian's PGP key; see [Encrypting unseal shares with PGP keys](initialization-and-unseal.md#encrypting-unseal-shares-with-pgp-keys)
-- `POST /v1/keeper/system/unseal` accepts one or more shares
-- `GET /v1/keeper/system/unseal` is not supported for manual Shamir
+- `POST /v3/system/unseal` accepts one or more shares
+- `POST /v3/system/unseal/auto` is not supported for manual Shamir
 
 ## HSM provider
 
@@ -225,7 +225,7 @@ of the configured key. If KMS cannot decrypt the master key, unsealing fails and
 Unseal the node first:
 
 ```http
-POST /v1/keeper/system/unseal
+POST /v3/system/unseal
 ```
 
 ### Auto-unseal provider is selected but missing

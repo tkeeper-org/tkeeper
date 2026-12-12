@@ -1,9 +1,10 @@
 openapi: 3.0.3
 info:
   title: TKeeper API
-  version: 4.3.0
+  version: 5.0.0
   description: |
-    TKeeper public HTTP API.
+    Manage cryptographic identities and their authorities, evaluate commands and request signatures.
+    `/v3/**` is the stable HTTP API.
     JSON request bodies reject unknown properties and are limited to 10 MiB by the HTTP server.
     Digital asset, agentic payment, and PKI commands use the shared signing API.
     Enabled features add their command types and, where available, composed results.
@@ -20,8 +21,8 @@ servers:
 
 tags:
   - name: System
-  - name: Keys
-  - name: DKG
+  - name: Identities
+  - name: Mandates
   - name: Signing
     description: Shared signing and verification for AI, digital assets, PKI, and custom authorities.
   - name: Approvals
@@ -29,7 +30,6 @@ tags:
     description: Versioned credential registry replicated across all current members in the TKeeper core.
   - name: Composition
     description: Signed digital asset transactions and agentic payment credentials; other types return a raw signature.
-  - name: TrustedDealer
   - name: Quorum
   - name: DryRun
   - name: Audit
@@ -45,7 +45,7 @@ security:
   - JwtToken: []
 
 paths:
-  /v2/keeper/config:
+  /v3/system/config:
     get:
       tags: [System]
       operationId: getKeeperConfiguration
@@ -66,7 +66,7 @@ paths:
         default:
           $ref: '#/components/responses/ErrorResponse'
 
-  /v1/keeper/approvers:
+  /v3/approvers:
     post:
       tags: [Approvers]
       operationId: registerApprover
@@ -141,7 +141,7 @@ paths:
         default:
           $ref: '#/components/responses/ErrorResponse'
 
-  /v1/keeper/approvers/{ref}:
+  /v3/approvers/{ref}:
     get:
       tags: [Approvers]
       operationId: getApprover
@@ -157,7 +157,7 @@ paths:
         default:
           $ref: '#/components/responses/ErrorResponse'
 
-  /v1/keeper/approvers/{ref}/metadata:
+  /v3/approvers/{ref}/metadata:
     put:
       tags: [Approvers]
       operationId: replaceApproverMetadata
@@ -199,7 +199,7 @@ paths:
         default:
           $ref: '#/components/responses/ErrorResponse'
 
-  /v1/keeper/approvers/webauthn/registration/options:
+  /v3/approvers/webauthn/registration/options:
     post:
       tags: [Approvers]
       operationId: webAuthnRegistrationOptions
@@ -235,7 +235,7 @@ paths:
         default:
           $ref: '#/components/responses/ErrorResponse'
 
-  /v1/keeper/approvers/webauthn/registration/finish:
+  /v3/approvers/webauthn/registration/finish:
     post:
       tags: [Approvers]
       operationId: finishWebAuthnRegistration
@@ -270,7 +270,29 @@ paths:
         default:
           $ref: '#/components/responses/ErrorResponse'
 
-  /v1/keeper/approvals/prepare:
+  /v3/mandates:
+    post:
+      tags: [Mandates]
+      operationId: issueMandate
+      summary: Issue a mandate for one operation
+      description: Requires the mandate feature, a primary credential over TLS and permission for the operation.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IssueMandate'
+      responses:
+        '200':
+          description: Mandate and required approvals
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IssuedMandate'
+        default:
+          $ref: '#/components/responses/ErrorResponse'
+
+  /v3/approvals/prepare:
     post:
       tags: [Approvals]
       operationId: prepareApprovals
@@ -300,7 +322,7 @@ paths:
         default:
           $ref: '#/components/responses/ErrorResponse'
 
-  /v1/keeper/system/status:
+  /v3/system/status:
     get:
       tags: [System]
       operationId: getSystemStatus
@@ -315,7 +337,7 @@ paths:
         default:
           $ref: '#/components/responses/ErrorResponse'
 
-  /v1/keeper/system/init:
+  /v3/system/init:
     post:
       tags: [System]
       operationId: initializeKeeper
@@ -344,7 +366,7 @@ paths:
         default:
           $ref: '#/components/responses/ErrorResponse'
 
-  /v1/keeper/system/health:
+  /healthz:
     get:
       tags: [System]
       operationId: health
@@ -354,7 +376,7 @@ paths:
         '204':
           description: Service is up
 
-  /v1/keeper/system/ready:
+  /readyz:
     get:
       tags: [System]
       operationId: ready
@@ -366,7 +388,7 @@ paths:
         '503':
           description: Keeper is not ready
 
-  /v1/keeper/system/unseal:
+  /v3/system/unseal:
     post:
       tags: [System]
       operationId: submitUnsealShares
@@ -388,7 +410,9 @@ paths:
                 $ref: '#/components/schemas/Progress'
         default:
           $ref: '#/components/responses/ErrorResponse'
-    get:
+
+  /v3/system/unseal/auto:
+    post:
       tags: [System]
       operationId: autoUnseal
       summary: Unseal with the configured automatic seal provider
@@ -404,7 +428,7 @@ paths:
         default:
           $ref: '#/components/responses/ErrorResponse'
 
-  /v1/keeper/system/seal:
+  /v3/system/seal:
     post:
       tags: [System]
       operationId: sealKeeper
@@ -417,7 +441,7 @@ paths:
         default:
           $ref: '#/components/responses/ErrorResponse'
 
-  /v1/keeper/ping:
+  /v3/system/ping:
     get:
       tags: [System]
       operationId: ping
@@ -433,7 +457,7 @@ paths:
         default:
           $ref: '#/components/responses/ErrorResponse'
 
-  /v1/keeper/peerId:
+  /v3/system/peer:
     get:
       tags: [System]
       operationId: peerId
@@ -448,16 +472,16 @@ paths:
         default:
           $ref: '#/components/responses/ErrorResponse'
 
-  /v1/keeper/publicKey:
+  /v3/identity/{keyId}/public:
     get:
-      tags: [Keys]
+      tags: [Identities]
       operationId: publicKey
       summary: Get public key
       description: Read-only key operation that remains available in recovery mode for generation comparison.
       x-permissions:
         template: tkeeper.key.{keyId}.public
       parameters:
-        - $ref: '#/components/parameters/KeyIdQuery'
+        - $ref: '#/components/parameters/KeyIdPath'
         - name: generation
           in: query
           required: false
@@ -478,9 +502,9 @@ paths:
         default:
           $ref: '#/components/responses/ErrorResponse'
 
-  /v2/keeper/dkg:
+  /v3/identity/generate:
     post:
-      tags: [DKG]
+      tags: [Identities]
       operationId: generateKey
       summary: Create, rotate, or refresh a key generation
       description: |
@@ -507,9 +531,9 @@ paths:
         default:
           $ref: '#/components/responses/ErrorResponse'
 
-  /v1/keeper/destroy:
+  /v3/identity/generations/destroy:
     post:
-      tags: [Keys]
+      tags: [Identities]
       operationId: destroyKeyGeneration
       summary: Destroy one key generation
       description: |
@@ -541,9 +565,9 @@ paths:
         default:
           $ref: '#/components/responses/ErrorResponse'
 
-  /v2/keeper/storage/store:
+  /v3/identity/import:
     post:
-      tags: [TrustedDealer]
+      tags: [Identities]
       operationId: trustedDealerStore
       summary: Import key material through trusted dealer flow
       description: |
@@ -563,7 +587,7 @@ paths:
         default:
           $ref: '#/components/responses/ErrorResponse'
 
-  /v2/keeper/quorum/promote:
+  /v3/cluster/promote:
     post:
       tags: [Quorum]
       operationId: promoteQuorum
@@ -590,7 +614,7 @@ paths:
         default:
           $ref: '#/components/responses/ErrorResponse'
 
-  /v2/keeper/sign:
+  /v3/commands/sign:
     post:
       tags: [Signing]
       operationId: sign
@@ -619,13 +643,13 @@ paths:
         default:
           $ref: '#/components/responses/ErrorResponse'
 
-  /v2/keeper/compose:
+  /v3/commands/compose:
     post:
       tags: [Composition]
       operationId: compose
       summary: Sign and compose an artifact
       description: |
-        Requires a coordinator, with the same request, permission, authority, policy, approval, and signing checks as `/v2/keeper/sign`.
+        Requires a coordinator, with the same request, permission, authority, policy, approval, and signing checks as `/v3/commands/sign`.
         EVM, TRON, XRP, and Solana commands return signed transactions. AP2 and MC Intent
         commands return payment credentials. Types without a composer, including Bitcoin and X.509,
         return `CalculatedSignature`. Composition does not broadcast or submit the result.
@@ -654,7 +678,7 @@ paths:
         default:
           $ref: '#/components/responses/ErrorResponse'
 
-  /v2/keeper/sign/verify:
+  /v3/signatures/verify:
     post:
       tags: [Signing]
       operationId: verifySignature
@@ -677,7 +701,7 @@ paths:
         default:
           $ref: '#/components/responses/ErrorResponse'
 
-  /v1/keeper/emulate:
+  /v3/commands/evaluate:
     post:
       tags: [DryRun]
       operationId: emulateAuthorityCommand
@@ -704,7 +728,7 @@ paths:
         default:
           $ref: '#/components/responses/ErrorResponse'
 
-  /v1/keeper/compliance/inventory:
+  /v3/inventory:
     get:
       tags: [Inventory]
       operationId: assetInventory
@@ -713,16 +737,11 @@ paths:
         required: [tkeeper.compliance.inventory]
       parameters:
         - name: logicalId
+          description: Key ID prefix. With assetOwner the owner index determines the result.
           in: query
           required: false
           schema:
             $ref: '#/components/schemas/KeyId'
-        - name: historical
-          in: query
-          required: false
-          schema:
-            type: boolean
-            default: false
         - name: lastSeen
           in: query
           required: false
@@ -752,34 +771,68 @@ paths:
         default:
           $ref: '#/components/responses/ErrorResponse'
 
-  /v1/keeper/audit/verify:
-    post:
-      tags: [Audit]
-      operationId: verifyAuditLine
-      summary: Verify one audit line
+  /v3/inventory/{keyId}:
+    get:
+      tags: [Inventory]
+      operationId: inventoryItem
+      summary: Read the current inventory entry for one identity
       x-permissions:
-        required: [tkeeper.audit.log.verify]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/AuditLine'
+        required: [tkeeper.compliance.inventory]
+      parameters:
+        - $ref: '#/components/parameters/KeyIdPath'
       responses:
         '200':
-          description: Verification result
+          description: Current inventory entry
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/VerifyResult'
+                $ref: '#/components/schemas/AssetInventoryItem'
         default:
           $ref: '#/components/responses/ErrorResponse'
 
-  /v1/keeper/audit/verify/batch:
+  /v3/inventory/{keyId}/generations:
+    get:
+      tags: [Inventory]
+      operationId: inventoryGenerations
+      summary: Read the generation history of one identity
+      x-permissions:
+        required: [tkeeper.compliance.inventory]
+      parameters:
+        - $ref: '#/components/parameters/KeyIdPath'
+        - name: lastSeen
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/Cursor'
+        - name: assetOwner
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/AssetOwner'
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            format: int32
+            default: 200
+            minimum: 1
+            maximum: 200
+      responses:
+        '200':
+          description: Asset inventory page
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssetInventoryPage'
+        default:
+          $ref: '#/components/responses/ErrorResponse'
+
+  /v3/audit/verify:
     post:
       tags: [Audit]
-      operationId: verifyAuditBatch
-      summary: Verify a batch of audit lines
+      operationId: verifyAudit
+      summary: Verify 1 to 1000 audit lines with distinct event IDs
       x-permissions:
         required: [tkeeper.audit.log.verify]
       requestBody:
@@ -800,7 +853,7 @@ paths:
         default:
           $ref: '#/components/responses/ErrorResponse'
 
-  /v1/keeper/integrity/rotate:
+  /v3/integrity/rotate:
     post:
       tags: [Integrity]
       operationId: rotateIntegrityKey
@@ -817,7 +870,7 @@ paths:
         default:
           $ref: '#/components/responses/ErrorResponse'
 
-  /v2/keeper/integrity/verify:
+  /v3/integrity/verify:
     post:
       tags: [Integrity]
       operationId: verifyIntegritySignature
@@ -839,7 +892,7 @@ paths:
         default:
           $ref: '#/components/responses/ErrorResponse'
 
-  /v1/keeper/consistency/fix:
+  /v3/cluster/repair:
     post:
       tags: [Consistency]
       operationId: consistencyFix
@@ -858,7 +911,7 @@ paths:
         default:
           $ref: '#/components/responses/ErrorResponse'
 
-  /v1/keeper/recovery/recover:
+  /v3/cluster/recover:
     post:
       tags: [Recovery]
       operationId: recover
@@ -891,7 +944,7 @@ paths:
         default:
           $ref: '#/components/responses/ErrorResponse'
 
-  /v1/keeper/expires:
+  /v3/expirations:
     get:
       tags: [Expiration]
       operationId: listExpires
@@ -936,61 +989,7 @@ paths:
         default:
           $ref: '#/components/responses/ErrorResponse'
 
-  /v1/keeper/expires/apply:
-    get:
-      tags: [Expiration]
-      operationId: listApplyExpires
-      summary: List keys with apply policy expiring in a window
-      x-permissions:
-        required: [tkeeper.expired.view]
-      parameters:
-        - $ref: '#/components/parameters/LimitQuery'
-        - $ref: '#/components/parameters/CursorQuery'
-        - name: windowSec
-          in: query
-          required: true
-          schema:
-            type: integer
-            format: int64
-            minimum: 1
-      responses:
-        '200':
-          description: Expiration page
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ExpirePage'
-        default:
-          $ref: '#/components/responses/ErrorResponse'
-
-  /v1/keeper/expires/process:
-    get:
-      tags: [Expiration]
-      operationId: listProcessExpires
-      summary: List keys with process policy expiring in a window
-      x-permissions:
-        required: [tkeeper.expired.view]
-      parameters:
-        - $ref: '#/components/parameters/LimitQuery'
-        - $ref: '#/components/parameters/CursorQuery'
-        - name: windowSec
-          in: query
-          required: true
-          schema:
-            type: integer
-            format: int64
-            minimum: 1
-      responses:
-        '200':
-          description: Expiration page
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ExpirePage'
-        default:
-          $ref: '#/components/responses/ErrorResponse'
-
-  /v1/keeper/expires/expired:
+  /v3/expirations/expired:
     get:
       tags: [Expiration]
       operationId: listExpired
@@ -1011,7 +1010,7 @@ paths:
         default:
           $ref: '#/components/responses/ErrorResponse'
 
-  /v1/keeper/control/auth/config:
+  /v3/control/auth/config:
     get:
       tags: [ControlPlane]
       operationId: controlPlaneAuthConfig
@@ -1027,7 +1026,7 @@ paths:
         default:
           $ref: '#/components/responses/ErrorResponse'
 
-  /v1/keeper/control/system:
+  /v3/control/system:
     get:
       tags: [ControlPlane]
       operationId: controlPlaneSystem
@@ -1044,7 +1043,7 @@ paths:
         default:
           $ref: '#/components/responses/ErrorResponse'
 
-  /v1/keeper/control/capabilities:
+  /v3/control/capabilities:
     get:
       tags: [ControlPlane]
       operationId: controlPlaneCapabilities
@@ -1059,7 +1058,7 @@ paths:
         default:
           $ref: '#/components/responses/ErrorResponse'
 
-  /v1/keeper/control/audit/sinks:
+  /v3/control/audit/sinks:
     get:
       tags: [ControlPlane]
       operationId: controlPlaneAuditSinks
@@ -1076,9 +1075,9 @@ paths:
         default:
           $ref: '#/components/responses/ErrorResponse'
 
-  /v1/keeper/control/identities:
+  /v3/identity:
     get:
-      tags: [ControlPlane]
+      tags: [Identities]
       operationId: listIdentities
       summary: List active identities the caller may sign with
       description: |
@@ -1114,9 +1113,9 @@ paths:
         default:
           $ref: '#/components/responses/ErrorResponse'
 
-  /v1/keeper/control/identities/authority:
+  /v3/identity/{keyId}/authority:
     get:
-      tags: [ControlPlane]
+      tags: [Identities]
       operationId: describeAuthority
       summary: Describe an authority attached to a permitted identity
       description: |
@@ -1127,16 +1126,12 @@ paths:
       x-permissions:
         template: tkeeper.key.{keyId}.sign
       parameters:
-        - name: keyId
-          in: query
-          required: true
-          schema:
-            type: string
+        - $ref: '#/components/parameters/KeyIdPath'
         - name: authorityId
           in: query
           required: true
           schema:
-            type: string
+            $ref: '#/components/schemas/AuthorityId'
       responses:
         '200':
           description: Attached authority and command schema
@@ -1152,7 +1147,7 @@ paths:
         default:
           $ref: '#/components/responses/ErrorResponse'
 
-  /v1/keeper/control/me:
+  /v3/control/me:
     get:
       tags: [ControlPlane]
       operationId: controlPlaneMe
@@ -1198,6 +1193,12 @@ components:
       description: URL-encoded full ref, including id, sha256 tag, and lowercase digest. Bare ids are invalid.
       schema:
         $ref: '#/components/schemas/ApproverRef'
+    KeyIdPath:
+      name: keyId
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/KeyId'
     KeyIdQuery:
       name: keyId
       in: query
@@ -2220,6 +2221,49 @@ components:
           type: object
           description: Standard PublicKeyCredential assertion JSON, including matching id/rawId and base64url response fields. Cross-origin ceremonies and extension outputs are rejected.
 
+    IssueMandate:
+      type: object
+      additionalProperties: false
+      required: [type, operation, expiresAt]
+      properties:
+        type:
+          type: string
+          description: Registered operation type such as sign, dkg or destroy.
+        operation:
+          type: object
+          description: Operation to authorize before collecting approvals.
+        expiresAt:
+          type: integer
+          format: int64
+          description: Unix time in milliseconds.
+
+    IssuedMandate:
+      type: object
+      required: [mandate, expiresAt, requirements, verdict]
+      properties:
+        mandate:
+          type: string
+        expiresAt:
+          type: integer
+          format: int64
+        verdict:
+          type: string
+          enum: [ALLOW, REQUIRES_APPROVAL]
+        requirements:
+          type: array
+          items:
+            type: object
+            required: [threshold, keys]
+            properties:
+              threshold:
+                type: integer
+              keys:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ApproverPublicKey'
+              details:
+                $ref: '#/components/schemas/RequiredApprovalDetails'
+
     PrepareApprovals:
       type: object
       additionalProperties: false
@@ -2793,7 +2837,7 @@ components:
           enum: [START]
         formatVersion:
           type: integer
-          enum: [6]
+          enum: [6, 7]
         id:
           type: string
           minLength: 1
@@ -2827,7 +2871,7 @@ components:
           enum: [END]
         formatVersion:
           type: integer
-          enum: [6]
+          enum: [6, 7]
         id:
           type: string
           minLength: 1
@@ -2846,6 +2890,16 @@ components:
           minimum: 0
         outcome:
           $ref: '#/components/schemas/Outcome'
+        command:
+          type: object
+          description: Authority command metadata in format 7.
+          additionalProperties: false
+          required: [type, authorityId]
+          properties:
+            type:
+              type: string
+            authorityId:
+              $ref: '#/components/schemas/AuthorityId'
         context:
           $ref: '#/components/schemas/Ctx'
         crypto:
@@ -2902,7 +2956,6 @@ components:
           maxItems: 1000
           items:
             $ref: '#/components/schemas/AuditLine'
-          default: []
 
     MacAuditEvent:
       type: object
@@ -3068,6 +3121,8 @@ components:
       type: object
       additionalProperties: false
       properties:
+        mode:
+          $ref: '#/components/schemas/KeyGenMode'
         sid:
           type: string
           nullable: true
@@ -3140,7 +3195,7 @@ components:
         macKeyVersion:
           type: integer
           minimum: 1
-          description: Key version for the body MAC in format 6.
+          description: Key version for the body MAC in formats 6 and 7.
 
     Outcome:
       type: object

@@ -60,7 +60,7 @@ Use mono when that risk is explicitly acceptable: local development, low-impact 
 TKeeper can promote a mono identity with:
 
 ```http
-POST /v2/keeper/quorum/promote
+POST /v3/cluster/promote
 ```
 
 Promotion distributes the existing identity into threshold state. It does not create a history in which the key was never whole. Backups, memory captures, or prior compromise may retain the mono key. Rotate or run a new DKG when prior exposure cannot be accepted.

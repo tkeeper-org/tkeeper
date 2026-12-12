@@ -1,20 +1,23 @@
 # Asset Inventory
 
-Asset inventory lists keys, active generations, authorities, owners, destruction state, and integrity status. Use `historical=true` with a `logicalId` to include that key's older generations.
+Asset inventory lists keys, active generations, authorities, owners, destruction state, and integrity status.
 
-Endpoint:
+Endpoints:
 
 ```http
-GET /v1/keeper/compliance/inventory
+GET /v3/inventory
+GET /v3/inventory/{keyId}
+GET /v3/inventory/{keyId}/generations
 ```
 
-Query params:
+`/v3/inventory/{keyId}` returns the current generation of one key. `/v3/inventory/{keyId}/generations` pages through all generations of that key, including older ones, and accepts `assetOwner`, `lastSeen` and `limit`.
+
+Query params for `/v3/inventory`:
 
 | Param | Meaning |
 | --- | --- |
 | `logicalId` | filter by key id |
 | `assetOwner` | filter by owner |
-| `historical` | include old generations. Requires `logicalId` |
 | `lastSeen` | cursor |
 | `limit` | max 200 |
 
@@ -29,7 +32,7 @@ Example:
 ```bash
 curl \
   -H 'X-DEV-TOKEN: dev-token' \
-  'http://localhost:8080/v1/keeper/compliance/inventory?logicalId=deployment-signing&assetOwner=customer-42&historical=true'
+  'http://localhost:8080/v3/inventory/deployment-signing/generations?assetOwner=customer-42'
 ```
 
 Response shape:

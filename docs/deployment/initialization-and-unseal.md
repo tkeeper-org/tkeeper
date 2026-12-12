@@ -12,7 +12,7 @@ The mode is not a separate request field. TKeeper derives it from `threshold` an
 Endpoint:
 
 ```http
-POST /v1/keeper/system/init
+POST /v3/system/init
 ```
 
 Body:
@@ -140,7 +140,7 @@ Response:
 
 `shares64[i]` is the base64-encoded binary OpenPGP message for `pgp[i]`. `pgpFingerprints[i]` is the fingerprint of that key's primary key. The response contains no plain shares.
 
-The custodian decrypts the share and submits the result to `POST /v1/keeper/system/unseal`.
+The custodian decrypts the share and submits the result to `POST /v3/system/unseal`.
 For shares encrypted to classical keys, decrypt with GnuPG.
 
 ```bash
@@ -181,11 +181,11 @@ If the caller does not have `tkeeper.system.unseal`, `sealedBy` is hidden.
 Status endpoints:
 
 ```http
-GET /v1/keeper/system/status
-GET /v1/keeper/system/health
-GET /v1/keeper/system/ready
-GET /v1/keeper/peerId
-GET /v1/keeper/ping
+GET /v3/system/status
+GET /healthz
+GET /readyz
+GET /v3/system/peer
+GET /v3/system/ping
 ```
 
 ## Common problems

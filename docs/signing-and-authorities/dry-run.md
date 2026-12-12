@@ -119,7 +119,7 @@ Each approval requirement identifies the policy and matching rule or fallback in
 The SDK calls:
 
 ```text
-POST /v1/keeper/emulate
+POST /v3/commands/evaluate
 ```
 
 Request body:

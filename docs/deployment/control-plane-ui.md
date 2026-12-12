@@ -7,12 +7,12 @@ The core control plane provides:
 
 | Endpoint | Result |
 | --- | --- |
-| `GET /v1/keeper/control/auth/config` | Public authentication and OIDC configuration |
-| `GET /v1/keeper/control/capabilities` | Installed cryptographic algorithms and supported operations |
-| `GET /v2/keeper/config` | Current quorum, loaded modules, authority types, and seal provider |
-| `GET /v1/keeper/control/identities` | Active identities the caller may sign with |
-| `GET /v1/keeper/control/identities/authority` | An attached authority's description and command schema |
-| `GET /v1/keeper/control/me` | Current authenticated subject and permissions |
+| `GET /v3/control/auth/config` | Public authentication and OIDC configuration |
+| `GET /v3/control/capabilities` | Installed cryptographic algorithms and supported operations |
+| `GET /v3/system/config` | Current quorum, loaded modules, authority types, and seal provider |
+| `GET /v3/identity` | Active identities the caller may sign with |
+| `GET /v3/identity/{keyId}/authority` | An attached authority's description and command schema |
+| `GET /v3/control/me` | Current authenticated subject and permissions |
 
 Except for public authentication configuration, these endpoints require the configured
 primary authentication. Production clients send a JWT in `X-JWT-TOKEN` over HTTPS.

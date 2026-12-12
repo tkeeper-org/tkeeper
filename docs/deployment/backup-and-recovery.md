@@ -112,7 +112,7 @@ local retry state and are not copied to the recovery target.
      -H 'X-JWT-TOKEN: <raw-jwt>' \
      -H 'Content-Type: application/json' \
      -d '{"keyId":"signing-key","helperIds":[1,2,3]}' \
-     https://keeper-4:8080/v1/keeper/recovery/recover
+     https://keeper-4:8080/v3/cluster/recover
    ```
 
 6. Compare the returned algorithm, current generation, recovered generations, and helpers with

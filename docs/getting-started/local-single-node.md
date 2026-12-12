@@ -112,7 +112,7 @@ curl -s \
   -H 'X-DEV-TOKEN: dev-token' \
   -H 'Content-Type: application/json' \
   -d '{"peerId":1,"threshold":1,"total":1}' \
-  http://localhost:8080/v1/keeper/system/init
+  http://localhost:8080/v3/system/init
 ```
 
 With the Shamir provider, the response contains `shares64`. Save the share outside the node. You need it to unseal TKeeper after initialization or restart.
@@ -126,7 +126,7 @@ curl -s \
   -H 'X-DEV-TOKEN: dev-token' \
   -H 'Content-Type: application/json' \
   -d '{"payload64":"share-from-init"}' \
-  http://localhost:8080/v1/keeper/system/unseal
+  http://localhost:8080/v3/system/unseal
 ```
 
 ## Create a demo key identity
@@ -143,7 +143,7 @@ curl -s \
     "mode": "CREATE",
     "authorities": ["arbitrary"]
   }' \
-  http://localhost:8080/v2/keeper/dkg
+  http://localhost:8080/v3/identity/generate
 ```
 
 See [Authorities](../signing-and-authorities/authorities.md) to create a key with intent policy.
@@ -168,7 +168,7 @@ curl -s \
       }
     }
   }' \
-  http://localhost:8080/v2/keeper/sign
+  http://localhost:8080/v3/commands/sign
 ```
 
 The response contains the Base64 signature and key generation:
@@ -202,7 +202,7 @@ curl -s \
     },
     "signature64": "signature-from-sign-response"
   }' \
-  http://localhost:8080/v2/keeper/sign/verify
+  http://localhost:8080/v3/signatures/verify
 ```
 
 Expected response:

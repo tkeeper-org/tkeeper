@@ -7,12 +7,12 @@ Send requests to an initialized peer after unsealing it. Non-coordinators accept
 
 | Operation | Permission |
 | --- | --- |
-| `POST /v1/keeper/approvers` | `tkeeper.approvers.register` |
-| `POST /v1/keeper/approvers/webauthn/registration/options` | `tkeeper.approvers.register` |
-| `POST /v1/keeper/approvers/webauthn/registration/finish` | primary authentication and registration invitation. No additional permission |
-| `GET /v1/keeper/approvers` | `tkeeper.approvers.read` |
-| `GET /v1/keeper/approvers/{ref}` | `tkeeper.approvers.read` |
-| `PUT /v1/keeper/approvers/{ref}/metadata` | `tkeeper.approvers.metadata` |
+| `POST /v3/approvers` | `tkeeper.approvers.register` |
+| `POST /v3/approvers/webauthn/registration/options` | `tkeeper.approvers.register` |
+| `POST /v3/approvers/webauthn/registration/finish` | primary authentication and registration invitation. No additional permission |
+| `GET /v3/approvers` | `tkeeper.approvers.read` |
+| `GET /v3/approvers/{ref}` | `tkeeper.approvers.read` |
+| `PUT /v3/approvers/{ref}/metadata` | `tkeeper.approvers.metadata` |
 
 These permissions are independent. Registration returns the registered record, but does not
 grant access to list or read other versions. Metadata updates return the updated record.
