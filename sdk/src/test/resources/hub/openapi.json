@@ -68,7 +68,7 @@
   ],
   "x-keeper-contract": {
     "version": "5.0.0",
-    "sha256": "18f290e9f9fabac727926396732ec461a51e5a6161879e90d465280780aa8ac0"
+    "sha256": "40314a5238e5e51335df14559631b81b4c41be6a59f0b8015129cd81d9d25daa"
   },
   "paths": {
     "/auth/config": {
@@ -2464,6 +2464,7 @@
           },
           {
             "name": "historical",
+            "description": "Set to true and supply logicalId to list generations of one key.",
             "in": "query",
             "required": false,
             "schema": {
@@ -2525,7 +2526,8 @@
         },
         "x-keeper-operation": {
           "method": "GET",
-          "path": "/v3/inventory"
+          "path": "/v3/inventory",
+          "historyPath": "/v3/inventory/{keyId}/generations"
         }
       }
     },
@@ -2535,7 +2537,8 @@
         "tags": [
           "Compliance"
         ],
-        "summary": "Verify one signed audit record",
+        "summary": "Verify one audit record",
+        "description": "Select the Keeper peer that wrote the record. An unsigned record returns valid false.",
         "parameters": [
           {
             "$ref": "#/components/parameters/PeerId"
@@ -2546,7 +2549,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/SignedLine"
+                "$ref": "#/components/schemas/AuditLine"
               }
             }
           }
@@ -2586,7 +2589,8 @@
         "tags": [
           "Compliance"
         ],
-        "summary": "Verify a batch of signed audit records",
+        "summary": "Verify a batch of audit records",
+        "description": "Send records from one Keeper peer at a time. A batch can include archived and current formats.",
         "parameters": [
           {
             "$ref": "#/components/parameters/PeerId"
@@ -5104,7 +5108,7 @@
           },
           "publicKeyCose": {
             "type": "string",
-            "description": "Canonical unpadded Base64url public EC2/P-256 ES256 COSE key."
+            "description": "Canonical unpadded Base64url COSE public key for ES256, ML-DSA-44, ML-DSA-65 or ML-DSA-87."
           },
           "rpId": {
             "type": "string"
@@ -6312,7 +6316,8 @@
         ],
         "properties": {
           "der64": {
-            "$ref": "#/components/schemas/NonEmptyBase64"
+            "$ref": "#/components/schemas/NonEmptyBase64",
+            "description": "DER TBSCertificate. Keeper v5 requires an AlgorithmIdentifier without parameters that matches the issuer key. Supported algorithms are ecdsa-with-SHA256, Ed25519, ML-DSA-44, ML-DSA-65 and ML-DSA-87."
           }
         }
       },
@@ -6632,6 +6637,416 @@
           "UNKNOWN"
         ]
       },
+      "AuditLine": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/SignedLine"
+          },
+          {
+            "$ref": "#/components/schemas/MacAuditLine"
+          },
+          {
+            "$ref": "#/components/schemas/AuthenticatedAuditLine"
+          },
+          {
+            "$ref": "#/components/schemas/UnsignedAuditLine"
+          }
+        ]
+      },
+      "AuthenticatedAuditLine": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "event",
+          "proof"
+        ],
+        "properties": {
+          "event": {
+            "$ref": "#/components/schemas/RequestAuditEvent"
+          },
+          "proof": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "macKeyVersion",
+              "mac"
+            ],
+            "properties": {
+              "macKeyVersion": {
+                "type": "integer",
+                "format": "int32",
+                "minimum": 1
+              },
+              "mac": {
+                "description": "MAC of the canonical event and MAC key version.",
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/NonEmptyBase64"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "UnsignedAuditLine": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "event",
+          "unsigned"
+        ],
+        "properties": {
+          "event": {
+            "$ref": "#/components/schemas/RequestAuditEvent"
+          },
+          "unsigned": {
+            "type": "boolean",
+            "enum": [
+              true
+            ],
+            "description": "The record carries no cryptographic proof and verifies as invalid."
+          }
+        }
+      },
+      "RequestAuditEvent": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/AuditStarted"
+          },
+          {
+            "$ref": "#/components/schemas/AuditFinished"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "phase",
+          "mapping": {
+            "START": "#/components/schemas/AuditStarted",
+            "END": "#/components/schemas/AuditFinished"
+          }
+        }
+      },
+      "AuditStarted": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "phase",
+          "formatVersion",
+          "id",
+          "requestId",
+          "peerId",
+          "timestamp",
+          "event",
+          "auth",
+          "request"
+        ],
+        "properties": {
+          "phase": {
+            "type": "string",
+            "enum": [
+              "START"
+            ]
+          },
+          "formatVersion": {
+            "type": "integer",
+            "enum": [
+              6,
+              7
+            ]
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "requestId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "peerId": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 255
+          },
+          "timestamp": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "event": {
+            "type": "string"
+          },
+          "auth": {
+            "$ref": "#/components/schemas/Auth"
+          },
+          "request": {
+            "$ref": "#/components/schemas/Http"
+          }
+        }
+      },
+      "AuditFinished": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "phase",
+          "formatVersion",
+          "id",
+          "requestId",
+          "peerId",
+          "timestamp",
+          "outcome"
+        ],
+        "properties": {
+          "phase": {
+            "type": "string",
+            "enum": [
+              "END"
+            ]
+          },
+          "formatVersion": {
+            "type": "integer",
+            "enum": [
+              6,
+              7
+            ]
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "requestId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "peerId": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 255
+          },
+          "timestamp": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/Outcome"
+          },
+          "command": {
+            "type": "object",
+            "description": "Authority command metadata in format 7.",
+            "additionalProperties": false,
+            "required": [
+              "type",
+              "authorityId"
+            ],
+            "properties": {
+              "type": {
+                "type": "string"
+              },
+              "authorityId": {
+                "$ref": "#/components/schemas/AuthorityId"
+              }
+            }
+          },
+          "context": {
+            "$ref": "#/components/schemas/Ctx"
+          },
+          "crypto": {
+            "$ref": "#/components/schemas/Crypto"
+          },
+          "bodyMac": {
+            "$ref": "#/components/schemas/BodyMac"
+          },
+          "approvers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "policy": {
+            "$ref": "#/components/schemas/PolicyEvaluation"
+          },
+          "imposters": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "dead": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "MacAuditLine": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "event",
+          "mac"
+        ],
+        "properties": {
+          "event": {
+            "$ref": "#/components/schemas/MacAuditEvent"
+          },
+          "mac": {
+            "description": "MAC of the canonical event.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NonEmptyBase64"
+              }
+            ]
+          }
+        }
+      },
+      "MacAuditEvent": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "formatVersion",
+          "id",
+          "peerId",
+          "macKeyVersion",
+          "timestamp",
+          "event"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "peerId": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1,
+            "maximum": 255
+          },
+          "macKeyVersion": {
+            "description": "Version of the internal integrity key for the event MAC and body MAC.",
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1
+          },
+          "formatVersion": {
+            "type": "integer",
+            "format": "int32",
+            "enum": [
+              5
+            ]
+          },
+          "timestamp": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "event": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "auth": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Auth"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "context": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Ctx"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "request": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Http"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "crypto": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Crypto"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "bodyMac": {
+            "description": "MAC of the original request body under a separate purpose.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BodyMac"
+              }
+            ]
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Outcome"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "approvers": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "policy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PolicyEvaluation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "imposters": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "dead": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "SignedLine": {
         "type": "object",
         "additionalProperties": false,
@@ -6660,7 +7075,7 @@
             "minItems": 1,
             "maxItems": 1000,
             "items": {
-              "$ref": "#/components/schemas/SignedLine"
+              "$ref": "#/components/schemas/AuditLine"
             }
           }
         }
@@ -6854,6 +7269,14 @@
         "type": "object",
         "additionalProperties": false,
         "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "CREATE",
+              "REFRESH",
+              "ROTATE"
+            ]
+          },
           "sid": {
             "type": [
               "string",
@@ -6959,6 +7382,28 @@
                 "type": "null"
               }
             ]
+          }
+        }
+      },
+      "BodyMac": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "alg",
+          "value64"
+        ],
+        "properties": {
+          "alg": {
+            "type": "string",
+            "minLength": 1
+          },
+          "value64": {
+            "$ref": "#/components/schemas/NonEmptyBase64"
+          },
+          "macKeyVersion": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1
           }
         }
       },
@@ -7483,6 +7928,25 @@
           "UNAVAILABLE"
         ]
       },
+      "AuthenticationFailureCounts": {
+        "type": "object",
+        "required": [
+          "external",
+          "internal"
+        ],
+        "properties": {
+          "external": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "internal": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
       "AuditInfo": {
         "type": "object",
         "required": [
@@ -7498,6 +7962,9 @@
             "items": {
               "$ref": "#/components/schemas/SinkInfo"
             }
+          },
+          "authenticationFailures": {
+            "$ref": "#/components/schemas/AuthenticationFailureCounts"
           }
         }
       },
@@ -9538,9 +10005,7 @@
           "canDestroy",
           "canSign",
           "canReadPublic",
-          "canVerify",
-          "canEncrypt",
-          "canDecrypt"
+          "canVerify"
         ],
         "properties": {
           "canCreate": {
@@ -9565,12 +10030,6 @@
             "type": "boolean"
           },
           "canVerify": {
-            "type": "boolean"
-          },
-          "canEncrypt": {
-            "type": "boolean"
-          },
-          "canDecrypt": {
             "type": "boolean"
           }
         }

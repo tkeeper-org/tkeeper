@@ -898,6 +898,84 @@
           ]
         },
         "signature": "AQ=="
+      },
+      {
+        "event": {
+          "id": "mac",
+          "peerId": 1,
+          "macKeyVersion": 1,
+          "formatVersion": 5,
+          "timestamp": 1729000123455,
+          "event": "KEY_SIGNATURE"
+        },
+        "mac": "AQ=="
+      },
+      {
+        "event": {
+          "phase": "START",
+          "formatVersion": 6,
+          "id": "archived",
+          "requestId": "request-0",
+          "peerId": 1,
+          "timestamp": 1729000123456,
+          "event": "KEY_SIGNATURE",
+          "auth": {
+            "subject": "alice"
+          },
+          "request": {
+            "method": "POST",
+            "path": "/v3/commands/sign"
+          }
+        },
+        "proof": {
+          "macKeyVersion": 1,
+          "mac": "Ag=="
+        }
+      },
+      {
+        "event": {
+          "phase": "END",
+          "formatVersion": 7,
+          "id": "end",
+          "requestId": "request-1",
+          "peerId": 1,
+          "timestamp": 1729000123457,
+          "outcome": {
+            "statusCode": 200
+          },
+          "command": {
+            "type": "custom",
+            "authorityId": "payments/transfer"
+          },
+          "bodyMac": {
+            "alg": "HMAC_SHA256",
+            "value64": "AQ==",
+            "macKeyVersion": 1
+          }
+        },
+        "proof": {
+          "macKeyVersion": 1,
+          "mac": "AQ=="
+        }
+      },
+      {
+        "event": {
+          "phase": "START",
+          "formatVersion": 7,
+          "id": "start",
+          "requestId": "request-1",
+          "peerId": 1,
+          "timestamp": 1729000123456,
+          "event": "command.sign",
+          "auth": {
+            "subject": "alice"
+          },
+          "request": {
+            "method": "POST",
+            "path": "/v3/commands/sign"
+          }
+        },
+        "unsigned": true
       }
     ]
   },
@@ -989,7 +1067,8 @@
   "Ctx": {
     "sid": "sid-value",
     "approverRef": "approverRef-value",
-    "metadataRevision": 1729000123456
+    "metadataRevision": 1729000123456,
+    "mode": "ROTATE"
   },
   "Http": {
     "method": "method-value",
@@ -1185,7 +1264,11 @@
         "id": "AQ",
         "available": true
       }
-    ]
+    ],
+    "authenticationFailures": {
+      "external": 2,
+      "internal": 1
+    }
   },
   "SinkInfo": {
     "id": "AQ",
@@ -2269,9 +2352,7 @@
     "canDestroy": true,
     "canSign": true,
     "canReadPublic": true,
-    "canVerify": true,
-    "canEncrypt": true,
-    "canDecrypt": true
+    "canVerify": true
   },
   "ResolvedKeyAuthority": {
     "id": "AQ",
@@ -2963,5 +3044,149 @@
     "tags": [
       "tag-value"
     ]
+  },
+  "AuditLine": {
+    "event": {
+      "phase": "START",
+      "formatVersion": 7,
+      "id": "start",
+      "requestId": "request-1",
+      "peerId": 1,
+      "timestamp": 1729000123456,
+      "event": "command.sign",
+      "auth": {
+        "subject": "alice"
+      },
+      "request": {
+        "method": "POST",
+        "path": "/v3/commands/sign"
+      }
+    },
+    "unsigned": true
+  },
+  "AuthenticatedAuditLine": {
+    "event": {
+      "phase": "END",
+      "formatVersion": 7,
+      "id": "end",
+      "requestId": "request-1",
+      "peerId": 1,
+      "timestamp": 1729000123457,
+      "outcome": {
+        "statusCode": 200
+      },
+      "command": {
+        "type": "custom",
+        "authorityId": "payments/transfer"
+      },
+      "bodyMac": {
+        "alg": "HMAC_SHA256",
+        "value64": "AQ==",
+        "macKeyVersion": 1
+      }
+    },
+    "proof": {
+      "macKeyVersion": 1,
+      "mac": "AQ=="
+    }
+  },
+  "UnsignedAuditLine": {
+    "event": {
+      "phase": "START",
+      "formatVersion": 7,
+      "id": "start",
+      "requestId": "request-1",
+      "peerId": 1,
+      "timestamp": 1729000123456,
+      "event": "command.sign",
+      "auth": {
+        "subject": "alice"
+      },
+      "request": {
+        "method": "POST",
+        "path": "/v3/commands/sign"
+      }
+    },
+    "unsigned": true
+  },
+  "RequestAuditEvent": {
+    "phase": "START",
+    "formatVersion": 7,
+    "id": "start",
+    "requestId": "request-1",
+    "peerId": 1,
+    "timestamp": 1729000123456,
+    "event": "command.sign",
+    "auth": {
+      "subject": "alice"
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v3/commands/sign"
+    }
+  },
+  "AuditStarted": {
+    "phase": "START",
+    "formatVersion": 7,
+    "id": "start",
+    "requestId": "request-1",
+    "peerId": 1,
+    "timestamp": 1729000123456,
+    "event": "command.sign",
+    "auth": {
+      "subject": "alice"
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v3/commands/sign"
+    }
+  },
+  "AuditFinished": {
+    "phase": "END",
+    "formatVersion": 7,
+    "id": "end",
+    "requestId": "request-1",
+    "peerId": 1,
+    "timestamp": 1729000123457,
+    "outcome": {
+      "statusCode": 200
+    },
+    "command": {
+      "type": "custom",
+      "authorityId": "payments/transfer"
+    },
+    "bodyMac": {
+      "alg": "HMAC_SHA256",
+      "value64": "AQ==",
+      "macKeyVersion": 1
+    }
+  },
+  "MacAuditLine": {
+    "event": {
+      "id": "mac",
+      "peerId": 1,
+      "macKeyVersion": 1,
+      "formatVersion": 5,
+      "timestamp": 1729000123455,
+      "event": "KEY_SIGNATURE"
+    },
+    "mac": "AQ=="
+  },
+  "MacAuditEvent": {
+    "id": "mac",
+    "peerId": 1,
+    "macKeyVersion": 1,
+    "formatVersion": 5,
+    "timestamp": 1729000123455,
+    "event": "KEY_SIGNATURE"
+  },
+  "BodyMac": {
+    "alg": "HMAC_SHA256",
+    "value64": "AQ==",
+    "macKeyVersion": 1
+  },
+  "AuthenticationFailureCounts": {
+    "external": 2,
+    "internal": 1
   }
 }
