@@ -21,16 +21,22 @@ def mainClassName = 'org.exploit.keeper.TKeeperKt'
 group = 'org.exploit'
 version = '4.3.0'
 
-ext.anvilBom = 'org.exploit.anvil:bom:0.4.2'
-ext.signetBom = 'org.exploit.signet:bom:0.1.7'
+ext.anvilBom = 'org.exploit.anvil:bom:0.5.0'
+ext.signetBom = 'org.exploit.signet:bom:0.1.8'
 ext.bouncyCastleVersion = '1.87'
 ext.anvilNatives = ['gmp', 'secp256k1', 'sodium'].collect { "org.exploit.anvil:natives-$it:1.0.0".toString() }
 
-repositories {
-    mavenCentral()
-}
-
 allprojects {
+    repositories {
+        mavenCentral()
+        maven {
+            url = uri('https://repo.exploit.org')
+            content {
+                includeGroupByRegex('org\\.exploit(\\..*)?')
+            }
+        }
+    }
+
     tasks.withType(com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar).configureEach {
         append 'META-INF/helidon/manifest'
         filesMatching(['META-INF/helidon/manifest', 'META-INF/services/**']) {

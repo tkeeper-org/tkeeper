@@ -773,13 +773,16 @@ guarantees:
   - id: G-PROTO-GG20
     title: GG20 signing rejects malicious MtA and Paillier input
     claim: >
-      GG20 ECDSA on secp256k1 and P-256 requires a valid signer set. The protocol rejects and
-      reports invalid Paillier moduli, generators, and ciphertexts and altered or truncated range,
-      biprime, and no-small-factor proofs from the initiator. When the initiator rejects a
-      respondent's MtA result, it identifies the sender, closes the session, and retries. Imposter
-      lists from a participant are accepted as that participant's report. A quorum of honest peers
-      can still sign if one peer supplies a corrupted share. An invalid result with an unknown
-      sender fails without returning a signature.
+      GG20 ECDSA on secp256k1 and P-256 requires a valid signer set. Before computing an MtA
+      response, the GG20 responder validates the initiator’s Paillier public key and ciphertext
+      and verifies the range, Paillier–Blum modulus, and no-small-factor proofs. The modulus proof
+      checks that `N = p·q` with `p ≡ q ≡ 3 (mod 4)` using 80 fourth-root rounds, and that
+      `gcd(N, φ(N)) = 1` using 8 Nth-root rounds. The responder rejects invalid inputs, including
+      a proof with a missing round, and attributes the failure to the initiator.
+      When the initiator rejects a respondent's MtA result, it identifies the sender, closes the
+      session, and retries. Imposter lists from a participant are accepted as that participant's
+      report. A quorum of honest peers can still sign if one peer supplies a corrupted share.
+      An invalid result with an unknown sender fails without returning a signature.
     threats: [T-7]
     scope:
       - platform-ecc/src/main/**/signer/gg20/**
