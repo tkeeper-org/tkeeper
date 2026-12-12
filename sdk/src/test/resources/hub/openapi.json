@@ -67,7 +67,7 @@
     }
   ],
   "x-keeper-contract": {
-    "version": "4.3.0",
+    "version": "5.0.0",
     "sha256": "18f290e9f9fabac727926396732ec461a51e5a6161879e90d465280780aa8ac0"
   },
   "paths": {
