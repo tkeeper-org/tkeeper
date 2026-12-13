@@ -163,6 +163,20 @@ allprojects {
             }
         }
     }
+
+    // Yubico WebAuthn requests Jackson as [2.13.2.1,3): resolving that range reads every new release's metadata,
+    // which dependency verification rejects until it is listed.
+    configurations.configureEach {
+        resolutionStrategy.eachDependency { details ->
+            def requested = details.requested
+            if (requested.group == 'com.fasterxml.jackson' || requested.group.startsWith('com.fasterxml.jackson.')) {
+                def jacksonVersion = alignedRuntimeVersions['com.fasterxml.jackson:jackson-bom']
+                details.useVersion(requested.name == 'jackson-annotations'
+                        ? jacksonVersion.tokenize('.').take(2).join('.')
+                        : jacksonVersion)
+            }
+        }
+    }
 }
 
 def featureModules = [
