@@ -131,9 +131,27 @@ Signing requires a `P256` key and rejects a `tweak`. A key with a JWT authority 
 
 ## Publish the verification key
 
-Read the public key from `/v3/identity/{keyId}/public` and publish it as an EC JWK with `alg` set to `ES256` and `kid` set to its thumbprint. Host the key set and the OpenID configuration under your issuer URL, separately from the services that request tokens. Anyone who can change the key set can make verifiers accept tokens that Keeper didn't sign.
+A verifier such as AWS reads two documents to check a token. Keeper serves both for each JWT key, without authentication:
 
-To replace the key, create a second key, publish both public keys, wait until verifiers have refreshed their key set, then move callers to the new key. Rotating the active key in place changes the public key immediately, and verifiers with a cached key set reject new tokens. Refresh keeps the public key.
+```http
+GET /v3/openid/{keyId}/.well-known/openid-configuration
+GET /v3/openid/{keyId}/jwks
+```
+
+They answer only for an enabled P-256 key whose authorities are all `jwt.claims`. For any other key, and for a key that doesn't exist, Keeper returns `404` with `OPENID_NOT_FOUND`. The configuration also needs one `issuer` shared by the key's authorities. It must be an HTTPS URL without a query or fragment.
+
+`jwks_uri` is the issuer followed by `/jwks`. A verifier takes the issuer from the token and adds `/.well-known/openid-configuration`, so the issuer must be the address where these documents are available.
+
+| Where verifiers read the documents | `issuer` |
+| --- | --- |
+| Static storage. Copy both documents there. | `https://id.example.test` |
+| Keeper, through a proxy that exposes only these two paths | `https://keeper.example.test/v3/openid/{keyId}` |
+
+**Use static storage by default.** A verifier that reads from Keeper trusts one peer. If that peer is compromised, it can return its own key and issue valid tokens without the threshold. Before you copy the documents, request them from every peer and check that they are identical. Restrict who can change the copies, because anyone who can do that can make verifiers accept tokens that Keeper didn't sign.
+
+The key set contains only the key of the active generation. After a rotation, tokens signed by the previous generation stop verifying once verifiers read the new key set. Until then, verifiers with the old key set reject new tokens. With static storage, copy the key set again right after the rotation. Refresh keeps the public key, so the documents don't change.
+
+If an authority can't be loaded from its registry, Keeper logs a warning and returns `404`.
 
 ## Verify a token
 

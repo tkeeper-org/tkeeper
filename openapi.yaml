@@ -29,6 +29,7 @@ tags:
   - name: Approvers
     description: Versioned credential registry replicated across all current members in the TKeeper core.
   - name: Composition
+  - name: OpenId
     description: Signed digital asset transactions and agentic payment credentials; other types return a raw signature.
   - name: Quorum
   - name: DryRun
@@ -677,6 +678,52 @@ paths:
                   - $ref: '#/components/schemas/SignedJwt'
                   - $ref: '#/components/schemas/SignedSshCertificate'
                   - $ref: '#/components/schemas/CalculatedSignature'
+        default:
+          $ref: '#/components/responses/ErrorResponse'
+
+  /v3/openid/{keyId}/.well-known/openid-configuration:
+    get:
+      tags: [OpenId]
+      operationId: openIdConfiguration
+      summary: Get the OpenID configuration of a JWT key
+      description: |
+        Available with the `jwt` feature. Answers only for an enabled P-256 key whose authorities are all `jwt.claims`
+        and use one HTTPS issuer. Every other key returns `OPENID_NOT_FOUND`.
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/KeyIdPath'
+      responses:
+        '200':
+          description: OpenID configuration
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpenIdConfiguration'
+        '404':
+          $ref: '#/components/responses/ErrorResponse'
+        default:
+          $ref: '#/components/responses/ErrorResponse'
+
+  /v3/openid/{keyId}/jwks:
+    get:
+      tags: [OpenId]
+      operationId: openIdKeys
+      summary: Get the JSON Web Key Set of a JWT key
+      description: |
+        Available with the `jwt` feature. Contains only the public key of the active generation. Answers only for an enabled
+        P-256 key whose authorities are all `jwt.claims`. Every other key returns `OPENID_NOT_FOUND`.
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/KeyIdPath'
+      responses:
+        '200':
+          description: JSON Web Key Set
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JsonWebKeySet'
+        '404':
+          $ref: '#/components/responses/ErrorResponse'
         default:
           $ref: '#/components/responses/ErrorResponse'
 
@@ -1639,6 +1686,7 @@ components:
         - INVALID_APPROVER
         - INVALID_APPROVER_REF
         - APPROVER_NOT_FOUND
+        - OPENID_NOT_FOUND
         - APPROVER_ALREADY_REGISTERED
         - WEBAUTHN_REGISTRATION_INVALID
         - WEBAUTHN_REGISTRATION_LIMIT
@@ -2819,6 +2867,74 @@ components:
           type: array
           items:
             type: string
+
+    OpenIdConfiguration:
+      type: object
+      additionalProperties: false
+      required:
+        - issuer
+        - jwks_uri
+        - response_types_supported
+        - subject_types_supported
+        - id_token_signing_alg_values_supported
+        - claims_supported
+      properties:
+        issuer:
+          type: string
+          format: uri
+          description: The `issuer` configured by the key's authority.
+        jwks_uri:
+          type: string
+          format: uri
+          description: The issuer followed by `/jwks`.
+        response_types_supported:
+          type: array
+          items:
+            type: string
+        subject_types_supported:
+          type: array
+          items:
+            type: string
+        id_token_signing_alg_values_supported:
+          type: array
+          items:
+            type: string
+        claims_supported:
+          type: array
+          items:
+            type: string
+
+    JsonWebKeySet:
+      type: object
+      additionalProperties: false
+      required: [keys]
+      properties:
+        keys:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [kty, crv, x, y, alg, use, kid]
+            properties:
+              kty:
+                type: string
+                enum: [EC]
+              crv:
+                type: string
+                enum: [P-256]
+              x:
+                type: string
+              y:
+                type: string
+              alg:
+                type: string
+                enum: [ES256]
+              use:
+                type: string
+                enum: [sig]
+              kid:
+                type: string
+                description: RFC 7638 SHA-256 thumbprint of the key.
 
     VerifyResult:
       type: object

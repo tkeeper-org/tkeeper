@@ -30,7 +30,8 @@ guarantees:
     enforcement: >
       ExternalAuthDecorator authenticates in request middleware before routing to a controller;
       before it only audit seeding, request scope setup and the recovery-mode route filter run.
-      Auth-config, ping, health and ready skip authentication. JWT validation is delegated to
+      Auth-config, ping, health, ready, and the OpenID documents of the JWT feature skip
+      authentication. JWT validation is delegated to
       qjwt (G-QJWT). The production profile does not forbid the development provider; released
       editions exclude it through the edition check.
     assumptions:
@@ -136,8 +137,11 @@ guarantees:
       state and nonce remain unchanged. When auditing applies, TKeeper records the denial. The
       error response omits secret material. An internal route that accepts forwarded actor
       credentials enforces the same permissions within the issuer limit. Only GET requests to the
-      exact ping, auth config, health, and readiness routes are unauthenticated; any other method
-      or unmatched path on those addresses requires credentials. The peer ID, config, capabilities, system
+      exact ping, auth config, health, and readiness routes are unauthenticated. With the JWT feature,
+      so are GET requests to the two OpenID document routes of a key, which return only the issuer
+      and public key of a key that carries JWT authorities (G-AUTHORITY-JWT). The build rejects any
+      other source of unauthenticated routes. Any other method or unmatched path on those addresses
+      requires credentials. The peer ID, config, capabilities, system
       status, and integrity verification routes are exempt from the actor permission check. The
       `me` endpoint identifies the authenticated caller, and the identity list includes only keys
       for which the caller has `tkeeper.key.<id>.sign`. A WebAuthn invitation authorizes
@@ -161,6 +165,7 @@ guarantees:
       - features/recovery/pqc/src/main/**/controller/**
       - features/mandate/src/main/**/controller/**
       - features/dry-run/src/main/**/controller/**
+      - features/authority-jwt/src/main/**/controller/**
     enforcement: >
       RequestScopeDecorator builds the operation scope. Services call requirePermission; for
       operations with a grant binding, GrantOperationControl.validate checks the bound permission
@@ -1496,7 +1501,7 @@ guarantees:
       START records the route's declared event name, the authenticated identity, HTTP method, path,
       and directly observed source IP when available. Every registered route declares its event
       name; names are dotted lowercase identifiers checked when the owning module loads them.
-      Init, system status, health, readiness, ping, `/v3/control/**` reads, and the peer health and
+      Init, system status, health, readiness, ping, `/v3/control/**` reads, OpenID documents, and the peer health and
       integrity public key routes are unaudited. END records the outcome and any available policy and approval details.
       Both records have distinct event IDs and share a `requestId`. Each signed record has
       a MAC over its canonical event and MAC key version. Only seal and unseal can emit
@@ -2068,16 +2073,21 @@ guarantees:
       Undeclared claims are rejected, and an authority cannot declare a default that would be
       evaluated but not signed. Signing requires an untweaked P-256 key that carries only JWT
       authorities. Tokens are limited to 16384 characters. A coordinator with a weakened policy
-      cannot obtain a token at threshold.
+      cannot obtain a token at threshold. The unauthenticated OpenID documents contain the configured
+      issuer and only the active generation's public key. Keys that are missing, turned off,
+      destroyed, or not dedicated to JWT return the same not-found error, and a key that cannot sign
+      JWTs never causes a registry request.
     threats: [T-5, T-17]
     scope:
       - features/authority-jwt/src/main/**
       - platform-ecc/src/main/**/util/JwsSignatures.kt
     enforcement: >
       JwtClaimsIntentBuilder before policy evaluation and JwtCommandMaterializer before the signing
-      session on every peer; KeyAuthorityControl when authorities are attached to a key.
+      session on every peer; KeyAuthorityControl when authorities are attached to a key;
+      OpenIdService before it returns a document.
     assumptions:
       - The operator publishes the key set for the issuer and protects it from modification.
+      - The operator compares the documents of all peers before publishing them. One peer can return a false key.
       - Verifiers check the signature, issuer, audience and expiry, and record `jti` when an action must run once.
     checks:
       functional:
@@ -2087,6 +2097,9 @@ guarantees:
           - features/authority-jwt:JwtClaimsPolicyTest
           - features/authority-jwt:JwtAuthorityConfigTest
           - features/authority-jwt:JwtClaimsWireTest
+          - features/authority-jwt:OpenIdDocumentTest
+          - tkeeper:OpenIdServiceTest#a JWT key publishes its configuration and only the active public key
+          - integration-tests/functional:JwtAuthorityTests#verifiersDiscoverOnlyTheActiveKeyWithoutCredentials
           - platform-ecc:JwsSignaturesTest
           - integration-tests/functional:JwtAuthorityTests#thresholdKeyIssuesAStandardToken
           - integration-tests/functional:JwtAuthorityTests#urlNamedClaimIsCheckedByPolicyAndSignedUnderItsOwnName
@@ -2100,6 +2113,10 @@ guarantees:
           - features/authority-jwt:JwtClaimsPolicyTest#policy decides the subject only when the authority says so
           - integration-tests/functional:JwtAuthorityTests#agentCannotRequestATokenForAnotherSubject
           - integration-tests/functional:JwtAuthorityTests#approvedRequestCannotBeUsedByAnotherAgent
+          - integration-tests/functional:JwtAuthorityTests#onlyJwtKeysAndReadsAreOpenWithoutCredentials
+          - tkeeper:OpenIdServiceTest
+          - buildSrc:SecurityCompositionTest#only the JWT module can open routes without authentication
+          - tkeeper:SecurityVerifierTest#contractWithoutAllowedProvidersRejectsEveryImplementation
           - features/authority-jwt:JwtClaimsWireTest#ambiguous and malformed artifacts are rejected
           - integration-tests/functional:JwtAuthorityTests#policyAndTokenLimitsRejectChangedClaims
           - integration-tests/functional:JwtAuthorityTests#weakenedPolicyOnTheCoordinatorCannotIssueAToken

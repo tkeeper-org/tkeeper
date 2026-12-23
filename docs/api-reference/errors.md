@@ -36,6 +36,7 @@ Fields:
 | `ACCESS_DENIED` | client lacks required permission | `details` contains the permission; check permission claims, negative grants, and `auth.jwt.claims.permissions.deny` |
 | `INVALID_APPROVER`, `INVALID_APPROVER_REF` | invalid registration, metadata, or full ref | id, key material, UTF-8 byte limits, digest format |
 | `APPROVER_NOT_FOUND` | exact ref is absent from this node's registry | node and complete ref |
+| `OPENID_NOT_FOUND` | the key doesn't exist or can't publish OpenID documents (404) | [key and authority requirements](../signing-and-authorities/jwt.md#publish-the-verification-key), then the node log |
 | `APPROVER_ALREADY_REGISTERED` | normalized key belongs to another id | existing registrar assignment |
 | `WEBAUTHN_REGISTRATION_INVALID` | invalid/expired invitation or invalid/conflicting ceremony (400) | invitation token, session, browser response and RP/origin |
 | `WEBAUTHN_REGISTRATION_LIMIT` | active registration capacity exhausted (429) | per-actor and cluster session limits |

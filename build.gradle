@@ -390,6 +390,7 @@ dependencies {
     testImplementation 'com.code-intelligence:jazzer-junit:0.30.0'
     testImplementation project(':platform-ecc')
     testImplementation project(':platform-pqc')
+    testImplementation project(':features:authority-jwt')
     testImplementation project(':features:mandate')
     testImplementation project(':features:dry-run')
     testImplementation project(':features:recovery')

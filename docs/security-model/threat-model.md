@@ -80,7 +80,7 @@ An internal integrity key authenticates signed audit records. With audit enabled
 
 Client to Keeper:
 
-Requests are untrusted until authenticated and authorized. JWT mode validates token signature, `kid`, audience, configured issuer, token lifetime, and subject. JWT mode also requires TLS on the public server so bearer credentials are not accepted over plaintext. Dev token mode is for controlled environments.
+Requests are untrusted until authenticated and authorized. JWT mode validates token signature, `kid`, audience, configured issuer, token lifetime, and subject. JWT mode also requires TLS on the public server so bearer credentials are not accepted over plaintext. Dev token mode is for controlled environments. With the `jwt` feature, anyone who can reach the public server can read the [OpenID documents](../signing-and-authorities/jwt.md#publish-the-verification-key) of JWT keys. They contain the issuer and the public key.
 
 Keeper to Keeper:
 
