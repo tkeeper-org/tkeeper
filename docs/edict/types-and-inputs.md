@@ -179,7 +179,7 @@ Optional records follow the same rule: check the record against `null` before ac
 
 ## Types provided by native intents
 
-Native intents register simple type names for their input objects. Use `Transaction` for the current transaction, `Certificate` for X.509, or `Request`, `Payment`, `Checkout` and `Context` for payment inputs. The selected intent determines the fields. An EVM `Transaction` has a different schema from a Solana `Transaction`.
+Native intents register simple type names for their input objects. Use `Transaction` for the current transaction, `Certificate` for X.509 and OpenSSH, or `Request`, `Payment`, `Checkout` and `Context` for payment inputs. The selected intent determines the fields. An EVM `Transaction` has a different schema from a Solana `Transaction`.
 
 ```edict
 fn acceptableGas(tx: Transaction): Boolean {

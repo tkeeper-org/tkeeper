@@ -207,7 +207,7 @@ The policy sees a weak model of the requested action and allows a command whose 
 Mitigation:
 
 - Typed authorities validate command fields before policy evaluation.
-- EVM, Bitcoin, X.509, and custom authorities have separate intent builders.
+- EVM, Bitcoin, X.509, OpenSSH, and custom authorities have separate intent builders.
 - `arbitrary` is isolated from typed authority keys.
 - JWT authorities are isolated from other authorities, including payment mandates that sign JWS with the same algorithm.
 - Policies that read `caller` get the subject and issuer verified by each peer. The signed command can't supply them.

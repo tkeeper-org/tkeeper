@@ -675,6 +675,7 @@ paths:
                   - $ref: '#/components/schemas/SignedSolanaTransaction'
                   - $ref: '#/components/schemas/PaymentCredential'
                   - $ref: '#/components/schemas/SignedJwt'
+                  - $ref: '#/components/schemas/SignedSshCertificate'
                   - $ref: '#/components/schemas/CalculatedSignature'
         default:
           $ref: '#/components/responses/ErrorResponse'
@@ -2466,6 +2467,7 @@ components:
         - $ref: '#/components/schemas/BitcoinTransactionArtifact'
         - $ref: '#/components/schemas/X509TbsCertificateArtifact'
         - $ref: '#/components/schemas/JwtClaimsArtifact'
+        - $ref: '#/components/schemas/SshCertificateArtifact'
 
     SignatureScheme:
       type: string
@@ -2620,6 +2622,85 @@ components:
           additionalProperties: true
           required: [iss, sub, aud, iat, exp, jti]
 
+    SshCertificateArtifact:
+      type: object
+      additionalProperties: false
+      description: >-
+        Artifact for `ssh.certificate`. Keeper encodes the OpenSSH user certificate from these fields and adds
+        the public key of the selected P256 or ED25519 key as its signature key. The encoded certificate is
+        limited to 16384 bytes. Invalid fields return INVALID_INTENT when signing and
+        INVALID_AUTHORITY_ARTIFACT when verifying. Another key algorithm returns KEY_ALGORITHM_MISMATCH and a
+        tweak returns INVALID_TWEAK.
+      required:
+        - publicKey64
+        - nonce64
+        - serial
+        - subject
+        - principals
+        - validAfter
+        - validBefore
+        - extensions
+        - authorityKeyFingerprint
+      properties:
+        publicKey64:
+          allOf:
+            - $ref: '#/components/schemas/NonEmptyBase64'
+          description: Base64 part of the Ed25519 or P-256 OpenSSH public key line to certify.
+        nonce64:
+          allOf:
+            - $ref: '#/components/schemas/NonEmptyBase64'
+          description: 16 to 64 random bytes.
+        serial:
+          type: integer
+          minimum: 0
+          maximum: 18446744073709551615
+          description: Certificate serial. Zero means unnumbered.
+        subject:
+          type: string
+          minLength: 1
+          description: Who the certificate is issued to. `sshd` logs it as the key ID.
+        principals:
+          type: array
+          minItems: 1
+          maxItems: 256
+          uniqueItems: true
+          items:
+            type: string
+          description: Accounts or roles the certificate is valid for.
+        validAfter:
+          type: string
+          format: date-time
+          description: Start of validity in UTC with whole seconds, such as `2026-11-01T10:00:00Z`.
+        validBefore:
+          type: string
+          format: date-time
+          description: End of validity in the same format, at most 24 hours after `validAfter`.
+        forceCommand:
+          type: string
+          nullable: true
+          minLength: 1
+          description: The only command the certificate can run. Null or absent allows any command.
+        sourceAddresses:
+          type: array
+          nullable: true
+          minItems: 1
+          items:
+            type: string
+          description: Allowed client IP addresses or CIDR networks. Null or absent allows any address.
+        extensions:
+          type: array
+          uniqueItems: true
+          items:
+            type: string
+            enum: [permit-X11-forwarding, permit-agent-forwarding, permit-port-forwarding, permit-pty, permit-user-rc]
+          description: Granted features, empty for none.
+        authorityKeyFingerprint:
+          type: string
+          pattern: ^SHA256:[A-Za-z0-9+/]{43}$
+          description: >-
+            Fingerprint of the CA key, as `ssh-keygen -l` prints it. A different selected key returns
+            INVALID_AUTHORITY_ARTIFACT with `ssh_authority_key_mismatch`.
+
     CalculatedSignature:
       type: object
       additionalProperties: false
@@ -2714,6 +2795,24 @@ components:
         token:
           type: string
           description: Compact ES256 JWS. A bearer credential until its `exp`.
+        generation:
+          $ref: '#/components/schemas/Generation'
+        imposters:
+          type: array
+          items:
+            type: string
+
+    SignedSshCertificate:
+      type: object
+      additionalProperties: false
+      required: [type, certificate, generation, imposters]
+      properties:
+        type:
+          type: string
+          enum: [ssh.certificate]
+        certificate:
+          type: string
+          description: OpenSSH certificate line, ready to save as a `-cert.pub` file.
         generation:
           $ref: '#/components/schemas/Generation'
         imposters:

@@ -36,6 +36,7 @@ Use [Writing Edict policies](edict.md) for types, `struct`, `input`, maps, funct
 | `solana.transaction` | `solana` | [Solana](../digital-assets/solana.md) |
 | `xlm.transaction` | `xlm` | [XLM and Soroban](../digital-assets/xlm.md) |
 | `x509.tbs-certificate` | `x509` | [X.509](../pki/x509.md) |
+| `ssh.certificate` | `ssh` | [OpenSSH](../pki/ssh.md) |
 | `ap2.mandate` | `ap2` | [AP2](../ai/agentic-payments/ap2.md) |
 | `mcintent.mandate` | `mc-vi` | [Mastercard VI](../ai/agentic-payments/mcintent.md) |
 

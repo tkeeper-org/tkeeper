@@ -129,6 +129,7 @@ Keeper rejects `--enable-native-access=ALL-UNNAMED` at startup.
 | MC VI payment authority | `mc-vi` or `agentic-payments` | `ecc` |
 | JWT authority | `jwt` | `ecc` |
 | X.509 certificate authority | `x509` | `ecc`, `pqc`, or both |
+| OpenSSH user certificate authority | `ssh` | `ecc` |
 | Deferred operations authorized by a mandate | `mandate` (explicit opt-in, excluded from `all`) | any required crypto platform |
 | Peer share recovery | `recovery` (explicit opt-in) | `ecc`, `pqc`, or both |
 | AWS KMS seal provider | `seal-aws` | any required crypto platform |

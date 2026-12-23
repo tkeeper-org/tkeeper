@@ -42,6 +42,7 @@ update does not replace an approver in an existing policy.
 | Bitcoin, EVM, Tron, XRP, Solana, and XLM transactions                    | [For Digital Assets](docs/use-cases/for-digital-assets.md) · [Chain authorities](docs/digital-assets/README.md)                                          |
 | Short-lived access tokens for agents and services | [For AI](docs/use-cases/for-ai.md) · [JWT](docs/signing-and-authorities/jwt.md) |
 | X.509 certificate signing                                           | [For PKI](docs/use-cases/for-pki.md) · [X.509 example](docs/pki/x509.md)                                   |
+| Short-lived OpenSSH user certificates                               | [OpenSSH example](docs/pki/ssh.md)                                                                         |
 | Typed commands for internal systems                                 | [For Other Activities](docs/use-cases/for-other-activities.md) · [Custom authorities](docs/signing-and-authorities/arbitrary-and-typed.md)               |
 
 ## Multi-Party Computation and compromise resistance

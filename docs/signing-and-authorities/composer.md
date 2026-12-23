@@ -9,6 +9,7 @@
 | `xrp.transaction` | `SignedXrpTransaction`: signed hex and transaction hash |
 | `solana.transaction` | `SignedSolanaTransaction`: signed Base64, `complete`, and hash when complete |
 | `xlm.transaction` | `SignedXlmTransaction`: signed Base64 envelope and network-bound hash |
+| `ssh.certificate` | `SignedSshCertificate`: OpenSSH certificate line for a `-cert.pub` file |
 | `ap2.mandate`, `mcintent.mandate` | `PaymentCredential`: signed credential layer |
 | `jwt.claims` | `SignedJwt`: compact signed token |
 | Other types, including `bitcoin.transaction` | `ThresholdSignature`: raw signature, as with `/sign` |

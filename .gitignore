@@ -5,6 +5,7 @@ build/
 /data/
 /features/agentic-payments/ap2/data/
 /features/agentic-payments/mc-vi/data/
+/features/authority-ssh/data/
 !gradle/wrapper/gradle-wrapper.jar
 !**/src/main/**/build/
 !**/src/test/**/build/

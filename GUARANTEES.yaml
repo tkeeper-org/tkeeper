@@ -2110,6 +2110,65 @@ guarantees:
           - features/authority-jwt:JwtClaimRulesTest#generated intervals are accepted exactly within the configured lifetime
           - features/authority-jwt:JwtIssuanceTest#payload contains exactly the submitted claims
 
+  - id: G-AUTHORITY-SSH
+    title: SSH issuance signs exactly the user certificate the policy read
+    claim: >
+      The SSH authority reads certificate fields from the command. Every peer encodes the OpenSSH
+      user certificate from the fields the policy evaluated and signs exactly those bytes. Peers
+      encode the same command to the same bytes and generate no part of it. The policy receives the
+      principals, validity, forced command, source addresses, extensions, subject, serial, certified
+      key, and CA key fingerprint. An absent forced command or source address restriction is null.
+      A request is rejected before signing if it has no principals, is valid for more than 24 hours,
+      has expired, or starts more than five minutes in the future. Unknown fields and extensions,
+      duplicates, and hidden or unencodable characters in the subject, principals, or command are
+      rejected. Keeper always issues user certificates and adds the public key of the selected P-256
+      or Ed25519 key generation. That key must match the fingerprint in the command, so an approval
+      does not carry over to another CA key after a rotation. Tweaks are rejected. The encoded
+      certificate is limited to 16 KiB. OpenSSH accepts the composed certificate. Keeper does not
+      compare the subject with the requester or limit how many times a certificate is used before it
+      expires.
+    threats: [T-5, T-17]
+    scope:
+      - features/authority-ssh/src/main/**
+      - edict/ssh/src/main/**
+    enforcement: >
+      SshCertificateRules checks the fields and SshCertificateEncoder encodes them for both the
+      policy input and the signing material. SshCertificateIntentBuilder checks the current time
+      before policy evaluation on every peer. SshCertificateInput compares the Keeper key with the
+      fingerprint before it returns the bytes to sign.
+    assumptions:
+      - Hosts keep correct time and trust the CA key only for the intended accounts.
+      - A host that must run a command once consumes a request id from the forced command.
+    checks:
+      functional:
+        status: covered
+        evidence:
+          - edict/ssh:SshCertificateInputTest
+          - features/authority-ssh:SshCertificateMaterializerTest
+          - features/authority-ssh:SshCertificateComposerTest
+          - features/authority-ssh:SshCertificateRequestTest
+          - integration-tests/functional:SshAuthorityTests
+      security:
+        status: covered
+        evidence:
+          - edict/ssh:SshSourceAddressesTest
+          - features/authority-ssh:SshCertificatePolicyTest
+          - features/authority-ssh:SshCertificatesTest
+          - features/authority-ssh:SshCertificateMaterializerTest#certificate naming another authority key is rejected
+          - features/authority-ssh:SshCertificateMaterializerTest#peers build the same bytes from the same command
+          - features/authority-ssh:SshCertificateRequestTest#every field is bound to the approved command
+          - integration-tests/functional:SshAuthorityTests#certificatesOutsideThePolicyAreNotSigned
+          - integration-tests/functional:SshAuthorityTests#certificatesOutsideTheFormatAreNotSigned
+          - integration-tests/functional:SshAuthorityTests#rotatedKeySignsOnlyRequestsThatNameItsCurrentAuthorityKey
+          - integration-tests/functional:SshAuthorityTests#tweakedKeysDoNotSignCertificates
+          - integration-tests/functional:SshAuthorityTests#certificateDoesNotAuthenticateAnotherUser
+          - integration-tests/functional:SshAuthorityTests#certificateStopsAuthenticatingAfterItsExpiry
+      fuzz:
+        status: covered
+        evidence:
+          - edict:NativeDecodeFuzzTest
+          - features/authority-ssh:SshSigningBindingFuzzTest
+
   # Digital assets
 
   - id: G-DA-COMMON

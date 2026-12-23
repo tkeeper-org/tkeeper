@@ -190,6 +190,7 @@ def featureModules = [
         'features:digital-assets:xlm'     : 'keeper.feature.digital-assets.xlm',
         'features:authority-x509'         : 'keeper.feature.authority.x509',
         'features:authority-jwt'          : 'keeper.feature.authority.jwt',
+        'features:authority-ssh'          : 'keeper.feature.authority.ssh',
         'features:agentic-payments:ap2'   : 'keeper.feature.agentic-payments.ap2',
         'features:agentic-payments:mc-vi' : 'keeper.feature.agentic-payments.mc-vi'
 ]
@@ -243,7 +244,8 @@ def featurePlatformRequirements = [
         'features:digital-assets:xlm'       : ['platform-ecc'],
         'features:authority-jwt'             : ['platform-ecc'],
         'features:agentic-payments:ap2'      : ['platform-ecc'],
-        'features:agentic-payments:mc-vi'    : ['platform-ecc']
+        'features:agentic-payments:mc-vi'    : ['platform-ecc'],
+        'features:authority-ssh'             : ['platform-ecc']
 ]
 
 def truthy = { value ->
@@ -1119,6 +1121,7 @@ tasks.register('securityFuzz') {
     dependsOn ':features:digital-assets:solana:fuzzSigningBinding'
     dependsOn ':features:digital-assets:xrp:fuzzSigningBinding'
     dependsOn ':features:digital-assets:xlm:fuzzSigningBinding'
+    dependsOn ':features:authority-ssh:fuzzSigningBinding'
     dependsOn ':features:mandate:fuzzMandateEncoding'
 }
 

@@ -1,0 +1,78 @@
+plugins {
+    id 'org.jetbrains.kotlin.jvm'
+    id 'com.gradleup.shadow' version '9.4.1'
+    id 'org.jetbrains.kotlin.kapt'
+}
+
+group = 'org.exploit'
+version = '5.0.0'
+
+repositories {
+    mavenCentral()
+}
+
+def jacksonGroups = [
+        'com.fasterxml.jackson.core',
+        'com.fasterxml.jackson.module',
+        'com.fasterxml.jackson.datatype',
+        'com.fasterxml.jackson.dataformat',
+        'com.fasterxml.jackson.jaxrs',
+        'com.fasterxml.jackson.jakarta.rs'
+]
+
+configurations.matching { it.name == 'runtimeClasspath' }.configureEach {
+    jacksonGroups.each { groupName -> exclude group: groupName }
+}
+
+dependencies {
+    testImplementation 'org.jetbrains.kotlin:kotlin-test'
+    testImplementation testFixtures(project(':integration-tests'))
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.14.3'
+    testImplementation 'com.code-intelligence:jazzer-junit:0.30.0'
+    testImplementation(project(':'))
+    testImplementation(project(':platform-ecc'))
+    testImplementation(project(':platform-pqc'))
+    compileOnly(project(':'))
+    compileOnly(project(':platform-ecc'))
+
+    kapt project(':build-tools:helidon-codegen')
+    kapt 'io.helidon.codegen:helidon-codegen-apt:4.5.6'
+    implementation project(':edict:ssh')
+}
+
+tasks.named('shadowJar') {
+    archiveClassifier.set('')
+    mergeServiceFiles()
+    exclude 'com/fasterxml/jackson/**'
+    exclude 'META-INF/services/com.fasterxml.jackson.*'
+    exclude 'io/netty/**'
+    exclude 'META-INF/*.SF', 'META-INF/*.DSA', 'META-INF/*.RSA', 'META-INF/INDEX.LIST', 'META-INF/DEPENDENCIES', 'META-INF/NOTICE', 'META-INF/LICENSE*'
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+}
+
+tasks.named('assemble') {
+    dependsOn tasks.named('shadowJar')
+}
+
+kotlin {
+    jvmToolchain(25)
+}
+
+test {
+    useJUnitPlatform()
+}
+
+tasks.register('fuzzSigningBinding', Test) {
+    group = 'verification'
+    description = 'Runs coverage-guided checks that SSH signing material is the certificate the policy read.'
+    outputs.upToDateWhen { false }
+
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform()
+    filter {
+        includeTestsMatching 'org.exploit.keeper.authority.ssh.fuzz.SshSigningBindingFuzzTest'
+    }
+    environment 'JAZZER_FUZZ', '1'
+    systemProperty 'jazzer.max_duration', providers.gradleProperty('keeper.fuzz.duration').getOrElse('30s')
+}

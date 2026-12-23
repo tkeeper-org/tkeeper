@@ -50,6 +50,7 @@ Features add command types, endpoints, or seal providers:
 | `agentic-payments` | AP2 and MC VI mandate signing and composition |
 | `x509` | Certificate issuance intent support |
 | `jwt` | JWT signing and composition |
+| `ssh` | OpenSSH user certificate intent and composition |
 | `seal-aws` | AWS KMS seal provider |
 | `seal-gcloud` | Google KMS seal provider |
 

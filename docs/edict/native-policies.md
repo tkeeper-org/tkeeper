@@ -1,6 +1,6 @@
 # Native transaction policies
 
-A native intent decodes the submitted transaction, certificate, or payment mandate to obtain the inputs for policy evaluation. Its decoder determines the meaning of those fields. A client cannot supply a separate JSON description in place of the native bytes.
+A native intent decodes the submitted transaction, certificate, or payment mandate to obtain the inputs for policy evaluation. Its decoder determines the meaning of those fields. A client cannot supply a separate JSON description in place of the native bytes. For `ssh.certificate`, the client submits certificate fields, and Keeper encodes the signed bytes from the fields that the policy reads.
 
 ## Choose the intent and configuration
 
@@ -24,6 +24,7 @@ Use the configuration and units from the relevant guide:
 | `solana.transaction` | [Solana](../digital-assets/solana.md) | Program, instructions, account roles, and transfer amounts |
 | `xlm.transaction` | [XLM and Soroban](../digital-assets/xlm.md) | Network, operations, amounts, and declared invocations |
 | `x509.tbs-certificate` | [X.509](../pki/x509.md) | Certificate subject, issuer, validity, and extensions |
+| `ssh.certificate` | [OpenSSH](../pki/ssh.md) | Principals, validity, forced command, source addresses, and extensions |
 | `ap2.mandate` | [AP2](../ai/agentic-payments/ap2.md) | Mandate chain, merchant, currency, and purchase amounts |
 | `mcintent.mandate` | [Mastercard VI](../ai/agentic-payments/mcintent.md) | Credential context and requested payment actions |
 

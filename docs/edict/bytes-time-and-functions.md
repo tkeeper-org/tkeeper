@@ -119,7 +119,7 @@ The matching `artifact.typed` uses this JSON:
 {"payload":"3q2+7w==","expiresAt":"2026-11-01T11:00:00Z"}
 ```
 
-EVM `bytes` and `bytesN`, Solana `bytes`, and Soroban `bytes` arguments expose `Bytes`. EVM fixed byte arguments retain their declared length. X.509 validity fields expose optional `Time` values.
+EVM `bytes` and `bytesN`, Solana `bytes`, and Soroban `bytes` arguments expose `Bytes`. EVM fixed byte arguments retain their declared length. X.509 validity fields expose optional `Time` values. OpenSSH validity fields expose `Time` values, and the certified key exposes `Bytes`.
 
 ## Protocol functions
 

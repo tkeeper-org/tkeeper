@@ -8,7 +8,7 @@ TKeeper checks permissions and policy before signing an action with a key. The [
 | --- | --- | --- |
 | AI and agentic payments | [For AI](use-cases/for-ai.md) | [Agent APIs, AP2, MC Intent](ai/README.md) |
 | Digital assets | [For Digital Assets](use-cases/for-digital-assets.md) | [Bitcoin, EVM, Tron, XRP, Solana, XLM](digital-assets/README.md) |
-| PKI | [For PKI](use-cases/for-pki.md) | [X.509](pki/README.md) |
+| PKI | [For PKI](use-cases/for-pki.md) | [X.509, OpenSSH](pki/README.md) |
 | Other activities | [For Other Activities](use-cases/for-other-activities.md) | [Typed authorities](signing-and-authorities/arbitrary-and-typed.md) |
 
 ## Write a policy

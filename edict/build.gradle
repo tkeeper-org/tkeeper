@@ -82,6 +82,8 @@ dependencies {
     fuzzImplementation project(':edict:agentic-payments:ap2')
     fuzzImplementation project(':edict:agentic-payments:mc-vi')
     fuzzImplementation project(':edict:x509')
+    fuzzImplementation project(':edict:ssh')
+    fuzzImplementation testFixtures(project(':edict:ssh'))
     fuzzImplementation project(':edict:typed')
     rootProject.anvilNatives.each { fuzzRuntimeOnly it }
 }

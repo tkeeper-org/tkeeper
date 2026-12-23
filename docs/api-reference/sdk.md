@@ -33,5 +33,6 @@ Find the API operation for a client method in the [SDK module table](../../sdk/R
 | `xrp.transaction`                 | `SignedXrpTransaction`    |
 | `solana.transaction`              | `SignedSolanaTransaction` |
 | `jwt.claims`                      | `SignedJwt`               |
+| `ssh.certificate`                 | `SignedSshCertificate`    |
 
 For other types, compose returns `ThresholdSignature`, the same raw signature result as sign. To inspect an unknown result, use `signature().compose(request)` for JSON. The signed Solana result can be partial. Check `complete` before broadcast. See [agentic payments](../ai/agentic-payments/README.md) and [digital assets](../digital-assets/README.md) for examples.
