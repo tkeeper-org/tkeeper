@@ -82,6 +82,7 @@ The functional suite is split by boundary:
 | `KeyLifecycleTests` | create, refresh, rotate, and PQC-specific lifecycle behavior |
 | `AuthorityPolicyTests` | typed authority materialization and policy decisions |
 | `SshAuthorityTests` | OpenSSH user certificates issued by threshold and mono P-256 and Ed25519 keys, `sshd` logins with a forced command, expiry, single-run host guard, CA key rotation, policy and format rejections |
+| `SshCertificateSubjectTests` | OpenSSH certificates only for the authenticated caller, on every coordinator and under a mandate |
 | `DryRunTests` | opt-in policy evaluation, authentication, and fail-closed request validation |
 | `FailureInjectionTests` | corruption, malicious signing packages, transcript mutations, ECC/PQC DKG and FROST/GG20/ML-DSA protocol-order violations, sequential replay, eight-way transition races, in-flight protocol restarts, demotion, and consistency repair |
 | `RecoveryFailureInjectionTests` | production-TLS 3-of-5 ECC/PQC recovery, two differently damaged peers, explicit healthy helpers, mode restarts, full historical state and Approvers rebuild, WebAuthn runtime/certificates, destroyed generations, transaction rollback, prefix isolation, and post-recovery signing |

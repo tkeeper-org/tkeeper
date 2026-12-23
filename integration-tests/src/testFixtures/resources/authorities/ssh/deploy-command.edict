@@ -6,7 +6,6 @@ authority "test:ssh/deploy-command" {
     policy "test-ssh-deploy-command" {
         allow "allow-deploy-command" when {
             certificate.serial > 0
-            certificate.subject.startsWith("agent-")
             certificate.principals == ["deploy"]
             certificate.forceCommand != null
             certificate.forceCommand.startsWith("/usr/local/bin/once ")

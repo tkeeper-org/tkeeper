@@ -2124,9 +2124,10 @@ guarantees:
       rejected. Keeper always issues user certificates and adds the public key of the selected P-256
       or Ed25519 key generation. That key must match the fingerprint in the command, so an approval
       does not carry over to another CA key after a rotation. Tweaks are rejected. The encoded
-      certificate is limited to 16 KiB. OpenSSH accepts the composed certificate. Keeper does not
-      compare the subject with the requester or limit how many times a certificate is used before it
-      expires.
+      certificate is limited to 16 KiB. OpenSSH accepts the composed certificate.
+      The subject must be the authenticated caller, on every peer and before any approval is used,
+      and no authority can relax this. Keeper does not limit how many times a certificate is used
+      before it expires.
     threats: [T-5, T-17]
     scope:
       - features/authority-ssh/src/main/**
@@ -2134,7 +2135,7 @@ guarantees:
     enforcement: >
       SshCertificateRules checks the fields and SshCertificateEncoder encodes them for both the
       policy input and the signing material. SshCertificateIntentBuilder checks the current time
-      before policy evaluation on every peer. SshCertificateInput compares the Keeper key with the
+      and the caller before policy evaluation on every peer. SshCertificateInput compares the Keeper key with the
       fingerprint before it returns the bytes to sign.
     assumptions:
       - Hosts keep correct time and trust the CA key only for the intended accounts.
@@ -2153,6 +2154,9 @@ guarantees:
         evidence:
           - edict/ssh:SshSourceAddressesTest
           - features/authority-ssh:SshCertificatePolicyTest
+          - features/authority-ssh:SshCertificatePolicyTest#an agent receives certificates only for its own subject
+          - features/authority-ssh:SshCertificatePolicyTest#peers compare the forwarded caller instead of the coordinator
+          - features/authority-ssh:SshCertificatePolicyTest#certificates are not issued without an external caller
           - features/authority-ssh:SshCertificatesTest
           - features/authority-ssh:SshCertificateMaterializerTest#certificate naming another authority key is rejected
           - features/authority-ssh:SshCertificateMaterializerTest#peers build the same bytes from the same command
@@ -2161,6 +2165,8 @@ guarantees:
           - integration-tests/functional:SshAuthorityTests#certificatesOutsideTheFormatAreNotSigned
           - integration-tests/functional:SshAuthorityTests#rotatedKeySignsOnlyRequestsThatNameItsCurrentAuthorityKey
           - integration-tests/functional:SshAuthorityTests#tweakedKeysDoNotSignCertificates
+          - integration-tests/functional:SshCertificateSubjectTests#everyCoordinatorIssuesCertificatesOnlyForTheCaller
+          - integration-tests/functional:SshCertificateSubjectTests#mandateKeepsTheCertificateSubject
           - integration-tests/functional:SshAuthorityTests#certificateDoesNotAuthenticateAnotherUser
           - integration-tests/functional:SshAuthorityTests#certificateStopsAuthenticatingAfterItsExpiry
       fuzz:

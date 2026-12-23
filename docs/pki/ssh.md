@@ -41,7 +41,7 @@ The only root is `certificate`:
 | `publicKey` | `Bytes` | Certified key in SSH wire format, the Base64 part of an OpenSSH `.pub` line |
 | `publicKeyFingerprint` | `Text` | `SHA256:...`, as `ssh-keygen -l` prints it |
 | `serial` | `Integer` | Unsigned 64-bit serial. Zero means unnumbered |
-| `subject` | `Text` | Who the certificate is issued to |
+| `subject` | `Text` | Who the certificate is issued to, equal to `caller.subject` |
 | `principals` | `List<Text>` | Accounts or roles the certificate is valid for |
 | `validAfter`, `validBefore` | `Time` | Validity interval, exclusive at `validBefore` |
 | `forceCommand` | `Text?` | `force-command`, or `null` when any command can run |
@@ -78,7 +78,7 @@ Compare a forced command in full. The account's shell runs it, so a rule such as
 | `publicKey64` | Base64 part of the agent's `.pub` line. Ed25519 or P-256 |
 | `nonce64` | 16 to 64 random bytes. Generate new ones for each certificate |
 | `serial` | Unsigned 64-bit integer |
-| `subject` | Nonempty visible text that names the agent |
+| `subject` | Subject of the authenticated caller |
 | `principals` | 1 to 256 unique names without spaces or commas |
 | `validAfter`, `validBefore` | UTC with whole seconds, at most 24 hours apart |
 | `forceCommand` | Optional. If absent, the certificate can run any command |
@@ -88,7 +88,9 @@ Compare a forced command in full. The account's shell runs it, so a rule such as
 
 Unknown fields are rejected. Subjects, principals and commands cannot contain control characters, line breaks, or invisible formatting characters, so the text shown for approval matches the command that runs. When signing, Keeper also rejects a certificate that has expired or starts more than five minutes in the future.
 
-`subject` becomes the OpenSSH key ID. It does not grant access. `sshd` writes it to its log with the serial, and a key revocation list can revoke certificates by it. The requester chooses the value, and Keeper does not compare it with the requester.
+`subject` becomes the OpenSSH key ID. It does not grant access. `sshd` writes it to its log with the serial, and a key revocation list can revoke certificates by it.
+
+It must equal the [authenticated caller](../edict/types-and-inputs.md#authenticated-caller), and a policy can't relax this check. For JWT authentication, that is the `sub` claim with the issuer's configured `subject-prefix`. Under a mandate, it is the caller that requested the mandate. The request still contains the value because approvers sign the submitted fields, so another caller can't use an approved request. A service can't request a certificate for another subject. The agent requests its own certificate.
 
 Keeper derives the certificate type from the agent key and adds its own public key as the signature key. The encoded certificate is limited to 16,384 bytes and follows [draft-miller-ssh-cert](https://datatracker.ietf.org/doc/draft-miller-ssh-cert/), which OpenSSH references for its certificates. The client supplies the nonce and serial because every peer must encode the same bytes from the same command.
 
@@ -96,6 +98,7 @@ Keeper derives the certificate type from the agent key and adds its own public k
 | --- | --- |
 | Missing, unknown, or mistyped JSON field | `INVALID_REQUEST_BODY` |
 | Field value outside the requirements | `INVALID_INTENT` when signing, `INVALID_AUTHORITY_ARTIFACT` when verifying |
+| `subject` of another caller | `INVALID_INTENT` with the expected value |
 | Fingerprint of another CA key | `INVALID_AUTHORITY_ARTIFACT` with `ssh_authority_key_mismatch` |
 | Key of another algorithm | `KEY_ALGORITHM_MISMATCH` |
 | Request with a `tweak` | `INVALID_TWEAK` |
@@ -169,6 +172,6 @@ The forced command is then `/usr/local/bin/once 7f3a91 /usr/local/bin/deploy api
 
 The guard depends on the host. It does not cover another host that trusts the same CA key and account. Restrict the account to one host, or map a principal that only that host accepts.
 
-The system that requests certificates must authenticate the agent and allocate serials. Keeper does not check that the requester holds the certified private key. `ssh` proves possession at login, so a certificate for another party's key gives the requester no access.
+The requester allocates serials. Keeper does not check that the requester holds the certified private key. `ssh` proves possession at login, so a certificate for another party's key gives the requester no access.
 
 See [Composer](../signing-and-authorities/composer.md) for the endpoint and [Authorities](../signing-and-authorities/authorities.md) for OCI publication.
