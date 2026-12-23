@@ -32,6 +32,7 @@ public class VerifyEdictDocs {
             "org.exploit.keeper.authority.solana.intent.SolanaIntentBuilder",
             "org.exploit.keeper.authority.xlm.intent.XlmIntentBuilder",
             "org.exploit.keeper.authority.x509.intent.X509TBSCertificateIntentBuilder",
+            "org.exploit.keeper.authority.jwt.intent.JwtClaimsIntentBuilder",
             "org.exploit.keeper.payment.ap2.intent.Ap2IntentBuilder",
             "org.exploit.keeper.payment.mcvi.intent.McIntentBuilder");
 

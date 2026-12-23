@@ -6,7 +6,7 @@
 
 ## Typed JSON
 
-Use `custom` for an app command described by JSON. Its Edict document declares exactly one object input, `request`. The object may be a closed record or `Map<Text, T>`. Define reusable shapes with `struct`. Declare defaults and optional fields in the document.
+Use `custom` for an app command described by JSON. Its Edict document declares one object input, `request`. The object may be a closed record or `Map<Text, T>`. Define reusable shapes with `struct`. Declare defaults and optional fields in the document.
 
 ```edict
 authority "test:custom/recipients" {

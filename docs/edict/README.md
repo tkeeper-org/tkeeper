@@ -18,7 +18,7 @@ Start with [Your first policy](getting-started.md). It walks through a complete 
 
 ## Choose the input model
 
-For an app command expressed as JSON, use the `custom` intent. Its document declares exactly one input root named `request`. Keeper uses that declaration to check types and defaults, then exposes the resulting command schema through its control plane.
+For an app command expressed as JSON, use the `custom` intent. Its document declares an input root named `request`. A [JWT authority](../signing-and-authorities/jwt.md) declares `claims` in the same way. Rules can also read the [authenticated caller](types-and-inputs.md#authenticated-caller), with any intent. Keeper uses the declaration to check types and defaults, then exposes the resulting command schema through its control plane.
 
 For a transaction, certificate or payment mandate, use the corresponding native intent. Keeper derives its inputs from the submitted artifact. EVM, Solana and Soroban policies can declare the native call layouts they accept. The [native policy guide](native-policies.md) explains how this differs from a custom JSON input.
 

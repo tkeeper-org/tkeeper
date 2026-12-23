@@ -189,6 +189,7 @@ def featureModules = [
         'features:digital-assets:solana'  : 'keeper.feature.digital-assets.solana',
         'features:digital-assets:xlm'     : 'keeper.feature.digital-assets.xlm',
         'features:authority-x509'         : 'keeper.feature.authority.x509',
+        'features:authority-jwt'          : 'keeper.feature.authority.jwt',
         'features:agentic-payments:ap2'   : 'keeper.feature.agentic-payments.ap2',
         'features:agentic-payments:mc-vi' : 'keeper.feature.agentic-payments.mc-vi'
 ]
@@ -240,6 +241,7 @@ def featurePlatformRequirements = [
         'features:digital-assets:xrp'       : ['platform-ecc'],
         'features:digital-assets:solana'    : ['platform-ecc'],
         'features:digital-assets:xlm'       : ['platform-ecc'],
+        'features:authority-jwt'             : ['platform-ecc'],
         'features:agentic-payments:ap2'      : ['platform-ecc'],
         'features:agentic-payments:mc-vi'    : ['platform-ecc']
 ]
@@ -697,6 +699,7 @@ tasks.register('shadowJarProductionTest', com.github.jengelman.gradle.plugins.sh
                 'xrp'             : 'org/exploit/keeper/authority/xrp/XrpCommandMaterializer.class',
                 'solana'          : 'org/exploit/keeper/authority/solana/SolanaCommandMaterializer.class',
                 'xlm'             : 'org/exploit/keeper/authority/xlm/XlmCommandMaterializer.class',
+                'jwt'             : 'org/exploit/keeper/authority/jwt/JwtCommandMaterializer.class',
                 'ap2'             : 'org/exploit/keeper/payment/ap2/Ap2CommandMaterializer.class',
                 'mc-vi'           : 'org/exploit/keeper/payment/mcvi/McCommandMaterializer.class',
                 'agentic-payments' : 'org/exploit/keeper/payment/PaymentCommandMaterializer.class',
@@ -907,6 +910,7 @@ tasks.register('artifactIsolationTest') {
                 'xrp'             : 'org/exploit/keeper/authority/xrp/XrpCommandMaterializer.class',
                 'solana'          : 'org/exploit/keeper/authority/solana/SolanaCommandMaterializer.class',
                 'xlm'             : 'org/exploit/keeper/authority/xlm/XlmCommandMaterializer.class',
+                'jwt'             : 'org/exploit/keeper/authority/jwt/JwtCommandMaterializer.class',
                 'ap2'             : 'org/exploit/keeper/payment/ap2/Ap2CommandMaterializer.class',
                 'mc-vi'           : 'org/exploit/keeper/payment/mcvi/McCommandMaterializer.class',
                 'agentic-payments' : 'org/exploit/keeper/payment/PaymentCommandMaterializer.class',

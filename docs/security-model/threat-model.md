@@ -209,6 +209,8 @@ Mitigation:
 - Typed authorities validate command fields before policy evaluation.
 - EVM, Bitcoin, X.509, and custom authorities have separate intent builders.
 - `arbitrary` is isolated from typed authority keys.
+- JWT authorities are isolated from other authorities, including payment mandates that sign JWS with the same algorithm.
+- Policies that read `caller` get the subject and issuer verified by each peer. The signed command can't supply them.
 
 Residual risk:
 
@@ -419,8 +421,11 @@ Mitigation:
 - Security-relevant context is included in the signed intent or checked before execution.
 - Nonces, expiry, sequence numbers, or idempotency keys are enforced where replay matters.
 - Custom-authority integrations reject or ignore undeclared fields before execution.
+- JWT authorities fix the issuer, allow one audience, and limit the lifetime on every participating peer.
 
 Residual risk:
+
+A signed JWT is a bearer credential. Whoever holds it can present it until `exp`, and TKeeper can't revoke it. A party that controls the published JSON Web Key Set can make verifiers accept tokens that TKeeper didn't sign. Host the key set separately from Hub and from the services that request tokens.
 
 TKeeper cannot enforce a downstream path that misinterprets or bypasses its proof. Cryptographic validity does not establish business validity, freshness, or correct environment by itself.
 

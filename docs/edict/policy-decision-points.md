@@ -41,7 +41,7 @@ authority "transfer" {
 }
 ```
 
-A `request` declares typed arguments and returns a Boolean. Structs declared inside a `pdp` block are local to that block. Request arguments can also use structs declared in the authority.
+A `request` declares typed arguments and returns a Boolean. Structs declared inside a `pdp` block are local to that block. Request arguments can also use structs declared in the authority. The PDP receives the declared field names, even when a field has a separate [JSON name](types-and-inputs.md#json-field-names).
 
 In this example, the amount checks run before `quota.reserve`. A PDP result can also trigger an approval, as in `require reviewer if (not quota.reserve(transfers, "USD"))`.
 

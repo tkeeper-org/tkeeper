@@ -33,6 +33,7 @@ dependencies {
     testImplementation 'org.jetbrains.kotlin:kotlin-test'
     testImplementation testFixtures(project(':integration-tests'))
     testImplementation(project(':'))
+    testRuntimeOnly(project(':platform-ecc'))
     compileOnly(project(':'))
     implementation(project(':features:agentic-payments'))
 

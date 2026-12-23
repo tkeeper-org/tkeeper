@@ -651,7 +651,7 @@ paths:
       description: |
         Requires a coordinator, with the same request, permission, authority, policy, approval, and signing checks as `/v3/commands/sign`.
         EVM, TRON, XRP, and Solana commands return signed transactions. AP2 and MC Intent
-        commands return payment credentials. Types without a composer, including Bitcoin and X.509,
+        commands return payment credentials. JWT commands return a compact signed token. Types without a composer, including Bitcoin and X.509,
         return `CalculatedSignature`. Composition does not broadcast or submit the result.
       x-permissions:
         template: tkeeper.key.{keyId}.sign
@@ -674,6 +674,7 @@ paths:
                   - $ref: '#/components/schemas/SignedTransaction'
                   - $ref: '#/components/schemas/SignedSolanaTransaction'
                   - $ref: '#/components/schemas/PaymentCredential'
+                  - $ref: '#/components/schemas/SignedJwt'
                   - $ref: '#/components/schemas/CalculatedSignature'
         default:
           $ref: '#/components/responses/ErrorResponse'
@@ -2464,6 +2465,7 @@ components:
         - $ref: '#/components/schemas/PaymentMandatesArtifact'
         - $ref: '#/components/schemas/BitcoinTransactionArtifact'
         - $ref: '#/components/schemas/X509TbsCertificateArtifact'
+        - $ref: '#/components/schemas/JwtClaimsArtifact'
 
     SignatureScheme:
       type: string
@@ -2597,6 +2599,27 @@ components:
             ML-DSA-44, ML-DSA-65 or ML-DSA-87 for the same ML-DSA key. Other algorithms or parameters return
             INVALID_AUTHORITY_ARTIFACT; a mismatched key returns KEY_ALGORITHM_MISMATCH.
 
+    JwtClaimsArtifact:
+      type: object
+      additionalProperties: false
+      description: |
+        Artifact for `jwt.claims`. Keeper builds the ES256 header and signs exactly these claims.
+        `iss`, `sub`, `aud`, `iat`, `exp`, and `jti` are required. The authority declares any other claims.
+        `sub` must equal the authenticated caller unless the authority configures `subject = "policy"`.
+      required: [claims]
+      properties:
+        typ:
+          type: string
+          minLength: 1
+          maxLength: 64
+          pattern: ^[A-Za-z0-9][A-Za-z0-9!#$&^_.+/-]{0,63}$
+          default: JWT
+          description: Must equal the `typ` configured by the selected authority. Approvals sign the resolved value.
+        claims:
+          type: object
+          additionalProperties: true
+          required: [iss, sub, aud, iat, exp, jti]
+
     CalculatedSignature:
       type: object
       additionalProperties: false
@@ -2673,6 +2696,24 @@ components:
         credential:
           type: string
           description: Signed JWS with the referenced SD-JWT disclosures.
+        generation:
+          $ref: '#/components/schemas/Generation'
+        imposters:
+          type: array
+          items:
+            type: string
+
+    SignedJwt:
+      type: object
+      additionalProperties: false
+      required: [type, token, generation, imposters]
+      properties:
+        type:
+          type: string
+          enum: [jwt.claims]
+        token:
+          type: string
+          description: Compact ES256 JWS. A bearer credential until its `exp`.
         generation:
           $ref: '#/components/schemas/Generation'
         imposters:

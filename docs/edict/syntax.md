@@ -54,7 +54,7 @@ input request {
 }
 ```
 
-Read it as ``request.`approver` ``. Backticks escape field names that follow the identifier syntax. Use a map and bracket lookup for arbitrary text keys such as `"invoice-42"`.
+Read it as ``request.`approver` ``. Backticks escape field names that follow the identifier syntax. If a JSON field has a fixed name that isn't an identifier, [declare its JSON name](types-and-inputs.md#json-field-names). Use a map and bracket lookup for arbitrary text keys such as `"invoice-42"`.
 
 ## Literals and records
 

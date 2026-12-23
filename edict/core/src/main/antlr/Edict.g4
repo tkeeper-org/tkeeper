@@ -88,7 +88,7 @@ wireType
     ;
 
 inputField
-    : memberName ':' typeReference ('=' NL* expression)?
+    : memberName ':' typeReference (modifier=ID STRING)? ('=' NL* expression)?
     ;
 
 typeReference

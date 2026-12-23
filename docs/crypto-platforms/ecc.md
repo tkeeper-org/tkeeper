@@ -14,6 +14,7 @@ Features that require `ecc`:
 
 - Bitcoin, EVM, Tron, XRP, Solana, and XLM (`digital-assets`)
 - AP2 and MC VI (`agentic-payments`)
+- JWT access tokens (`jwt`)
 
 `x509` uses ECDSA and Ed25519 issuer keys from this platform.
 

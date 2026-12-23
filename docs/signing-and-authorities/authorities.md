@@ -8,7 +8,7 @@ An authority defines the commands a key may sign. Keeper validates the Edict doc
 ["oci://registry.example/edict/authorities/payment-limits@sha256:..."]
 ```
 
-The authority id comes from `authority "payment-limits"`. After validation, Keeper stores it with the reference in the key metadata. Requests supply references only. A key cannot have multiple authority documents with the same id. Use a digest-pinned reference. Registry tags can change. `version` inside the document does not pin its contents. Changes to a schema, network, contract interface, rule or approver require a new artifact digest and key-authority update.
+The authority id comes from `authority "payment-limits"`. After validation, Keeper stores it with the reference in the key metadata. Requests supply references only. A key cannot have multiple authority documents with the same id. JWT authorities cannot share a key with other intents. Use a digest-pinned reference. Registry tags can change. `version` inside the document does not pin its contents. Changes to a schema, network, contract interface, rule or approver require a new artifact digest and key-authority update.
 
 Keeper reuses a compiled policy only when its full OCI reference matches the reference in the key metadata.
 
@@ -25,6 +25,7 @@ Use [Writing Edict policies](edict.md) for types, `struct`, `input`, maps, funct
 | Intent | Build feature | Policy guide |
 | --- | --- | --- |
 | `custom` | Core | [Typed JSON](arbitrary-and-typed.md) |
+| `jwt.claims` | `jwt` | [JWT](jwt.md) |
 | `bitcoin.transaction` | `bitcoin` | [Bitcoin](../digital-assets/bitcoin.md) |
 | `evm.transaction` | `evm` | [EVM](../digital-assets/evm.md) |
 | `evm.7702` | `evm` | [EVM](../digital-assets/evm.md) |

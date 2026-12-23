@@ -379,7 +379,8 @@ guarantees:
       resolves the authority from its local key metadata. Removing, replacing, or injecting an
       authority on one peer cannot authorize a different command at threshold. EVM transaction and
       custom typed data policies evaluate the input without the signing tweak. Approvals and
-      grants bind the tweak when those controls apply.
+      grants bind the tweak when those controls apply. An intent that requires a dedicated key
+      cannot be attached to a key together with another intent.
     threats: [T-3, T-4, T-8]
     scope:
       - src/main/*/org/exploit/keeper/service/authority/**
@@ -407,6 +408,7 @@ guarantees:
         status: covered
         evidence:
           - tkeeper:AuthorityApproversTest
+          - tkeeper:AuthorityResolutionTest#an intent that needs a dedicated key rejects other intents in every order
           - platform-ecc:KeyAuthorityTransitionTest
           - integration-tests/functional:FailureInjectionTests#arbitraryAuthorityInjectedOnOneCoordinatorPeerDoesNotReachThreshold
           - integration-tests/functional:FailureInjectionTests#validCommandStillSignsWhenOnePeerRemovedAuthorities
@@ -467,6 +469,65 @@ guarantees:
         evidence:
           - tkeeper:ObjectMapperConsistencyTest#generated exact numbers keep Edict types decisions hashes and defaults
           - tkeeper:CommandBindingPropertiesTest
+
+  - id: G-POLICY-CALLER
+    title: Policies read only the authenticated caller
+    claim: >
+      A policy of any intent that reads `caller` gets the subject and issuer of the verified external
+      credential. Signed data cannot supply or replace them. Each peer takes them from the credential
+      it verified itself. Under a mandate, they belong to the credential to which the mandate was
+      issued. Evaluation stops without a decision if the policy reads `caller` and no external caller
+      is authenticated. A peer identity is never used as the caller. Policies that do not read it
+      evaluate unchanged. A constant, variable, parameter, input, contract, or PDP that an authority
+      names `caller` hides the authenticated caller instead of being replaced by it. Function modules
+      cannot add global values.
+    threats: [T-1, T-5]
+    scope:
+      - src/main/*/org/exploit/keeper/util/authority/PolicyCaller.kt
+      - src/main/*/org/exploit/keeper/factory/PolicyEngineFactory.kt
+      - edict/core/src/main/java/org/exploit/edict/compiler/TypeScope.java
+      - edict/core/src/main/java/org/exploit/edict/compiler/PlanScope.java
+    enforcement: >
+      PolicyEngineFactory registers the caller with the policy engine, and PolicyCaller reads the
+      request credential on every peer during evaluation.
+    assumptions:
+      - Operators set `subject-prefix` when several issuers can use the same subjects.
+    checks:
+      functional:
+        status: covered
+        evidence:
+          - tkeeper:CallerPolicyTest#policy distinguishes authenticated callers of the same key
+          - tkeeper:CallerPolicyTest#documents with their own caller names compile and evaluate without a request scope
+          - tkeeper:CallerPolicyTest#issuer comes from the credential and is null when the credential has none
+          - tkeeper:TypedIntentPolicySchemaTest
+          - edict/core:GlobalValueTest
+          - features/digital-assets/evm:NativeEdictPolicyTest#native and contract policies read the authenticated caller
+          - features/digital-assets/solana:NativeEdictPolicyTest#native and program policies read the authenticated caller
+          - features/digital-assets/tron:NativeEdictPolicyTest#native and contract policies read the authenticated caller
+          - features/digital-assets/xlm:XlmPolicyTest#native and contract policies read the authenticated caller
+          - features/digital-assets/bitcoin:BitcoinTransactionPolicyTest#transaction policies read the authenticated caller
+          - features/digital-assets/xrp:XrpTransactionPolicyTest#transaction policies read the authenticated caller
+          - integration-tests/functional:JwtAuthorityTests#dryRunSeesTheSameCaller
+          - integration-tests/functional:JwtAuthorityTests#nativeTransactionPolicyReadsTheCaller
+          - integration-tests/functional:JwtAuthorityTests#policyCanLetAnOrchestratorIssueTokensForAgents
+      security:
+        status: covered
+        evidence:
+          - tkeeper:CallerPolicyTest#peer evaluation uses the forwarded caller instead of the coordinator
+          - tkeeper:CallerPolicyTest#evaluation without an authenticated caller fails closed
+          - tkeeper:CallerPolicyTest#signed JSON cannot supply or replace the caller
+          - tkeeper:CallerPolicyTest#an authority cannot declare its own caller input
+          - edict/core:GlobalValueTest#ownNamesInTheDocumentReplaceTheValue
+          - edict/core:GlobalValueTest#ownInputsReplaceTheValueInEveryInputMode
+          - edict/core:GlobalValueTest#aNamespaceWithTheSameNameHidesTheValue
+          - integration-tests/functional:JwtAuthorityTests#agentCannotRequestATokenForAnotherSubject
+          - integration-tests/functional:JwtAuthorityTests#mandateKeepsTheCallerAndRequiresApproval
+          - integration-tests/functional:JwtAuthorityTests#mandateCannotBeIssuedForAnotherSubjectOrReusedForOtherClaims
+      fuzz:
+        status: n/a
+        reason: >
+          The caller is one verified subject and issuer. Credential parsing is fuzzed under G-AUTH-PUBLIC and
+          G-QJWT.
 
   - id: G-PDP
     title: External policy decisions fail closed
@@ -1801,6 +1862,7 @@ guarantees:
     title: Edict policies compile and evaluate deterministically within budgets
     claim: >
       Edict compiles a policy only after parsing, type checking, and plan verification succeed.
+      It rejects ambiguous JSON field names and source declarations that rename host inputs.
       Evaluation is deterministic for the same input, evaluation time, and PDP answers. Time rules
       use the evaluating peer's clock. Calls to allowed PDP origins are the only side effects
       (G-PDP). Evaluation preserves types and exact numbers. It stops with a controlled error if a
@@ -1867,7 +1929,8 @@ guarantees:
       Before allocating policy inputs, the JSON, typed, and binary readers check depth, size, and
       count limits. Materialization preserves exact numbers, ordering, canonical forms, and
       distinctions between null and empty values. Invalid UTF-8 and schema violations return a
-      controlled error before policy evaluation.
+      controlled error before policy evaluation. A field with a separate JSON name is read only
+      under that name. Its declared name in the submitted JSON is rejected.
     threats: [T-5]
     scope:
       - edict/formats/src/main/**
@@ -1885,6 +1948,8 @@ guarantees:
           - edict:RefinedInputTest
           - edict/core:MapInputTest
           - edict/core:StructInputTest
+          - edict/formats:JsonNameTest
+          - tkeeper:TypedDataDeserializerSchemaTest#command schema uses the JSON names of fields and defaults
       security:
         status: covered
         evidence:
@@ -1896,10 +1961,12 @@ guarantees:
           - edict/typed:TypedUtf8IngressTest
           - edict/formats:DataChecksTest
           - edict/formats:DataSnapshotsTest
+          - edict/formats:JsonNameTest#declaredNamesOfRenamedFieldsAreUndeclaredInJson
       fuzz:
         status: covered
         evidence:
           - edict:StructuredInputFuzzTest
+          - edict/formats:JsonNameTest#generatedNamesMapToTheSameValuesAsUnrenamedFields
           - edict/formats:PolicyConversionInvariantTest
 
   - id: G-AUTHORITY-ARTIFACTS
@@ -1986,6 +2053,62 @@ guarantees:
         evidence:
           - edict:NativeDecodeFuzzTest
           - edict/x509:CertificateStructureTest#generatedDerPreservesSerialAndOpaqueKeyIdentifierAndRejectsNestedTruncation
+
+  - id: G-AUTHORITY-JWT
+    title: JWT signing issues only bounded tokens with the claims policy evaluated
+    claim: >
+      The JWT authority signs the canonical form of the claims that policy evaluated, under a header
+      that Keeper builds with `ES256`, the configured type, and the RFC 7638 thumbprint of the
+      signing key. The requester cannot choose the algorithm or key ID. Regardless of the policy,
+      each peer requires the configured issuer, a subject, exactly one audience, a token ID, and
+      integer times. On its own clock, each peer rejects expired tokens, tokens issued more than 30
+      seconds ahead, and tokens whose lifetime exceeds the configured limit of at most 3600 seconds.
+      The subject must be the authenticated caller, on every peer and before any approval is used,
+      unless the authority configuration explicitly leaves the subject to the policy.
+      Undeclared claims are rejected, and an authority cannot declare a default that would be
+      evaluated but not signed. Signing requires an untweaked P-256 key that carries only JWT
+      authorities. Tokens are limited to 16384 characters. A coordinator with a weakened policy
+      cannot obtain a token at threshold.
+    threats: [T-5, T-17]
+    scope:
+      - features/authority-jwt/src/main/**
+      - platform-ecc/src/main/**/util/JwsSignatures.kt
+    enforcement: >
+      JwtClaimsIntentBuilder before policy evaluation and JwtCommandMaterializer before the signing
+      session on every peer; KeyAuthorityControl when authorities are attached to a key.
+    assumptions:
+      - The operator publishes the key set for the issuer and protects it from modification.
+      - Verifiers check the signature, issuer, audience and expiry, and record `jti` when an action must run once.
+    checks:
+      functional:
+        status: covered
+        evidence:
+          - features/authority-jwt:JwtIssuanceTest
+          - features/authority-jwt:JwtClaimsPolicyTest
+          - features/authority-jwt:JwtAuthorityConfigTest
+          - features/authority-jwt:JwtClaimsWireTest
+          - platform-ecc:JwsSignaturesTest
+          - integration-tests/functional:JwtAuthorityTests#thresholdKeyIssuesAStandardToken
+          - integration-tests/functional:JwtAuthorityTests#urlNamedClaimIsCheckedByPolicyAndSignedUnderItsOwnName
+          - integration-tests/functional:JwtAuthorityTests#mandateKeepsTheCallerAndRequiresApproval
+      security:
+        status: covered
+        evidence:
+          - features/authority-jwt:JwtClaimRulesTest
+          - features/authority-jwt:JwtClaimsPolicyTest#an unconditional allow cannot bypass the token limits
+          - features/authority-jwt:JwtClaimsPolicyTest#an agent receives claims only for its own subject
+          - features/authority-jwt:JwtClaimsPolicyTest#policy decides the subject only when the authority says so
+          - integration-tests/functional:JwtAuthorityTests#agentCannotRequestATokenForAnotherSubject
+          - integration-tests/functional:JwtAuthorityTests#approvedRequestCannotBeUsedByAnotherAgent
+          - features/authority-jwt:JwtClaimsWireTest#ambiguous and malformed artifacts are rejected
+          - integration-tests/functional:JwtAuthorityTests#policyAndTokenLimitsRejectChangedClaims
+          - integration-tests/functional:JwtAuthorityTests#weakenedPolicyOnTheCoordinatorCannotIssueAToken
+          - integration-tests/functional:JwtAuthorityTests#jwtAuthorityRequiresItsOwnP256Key
+      fuzz:
+        status: covered
+        evidence:
+          - features/authority-jwt:JwtClaimRulesTest#generated intervals are accepted exactly within the configured lifetime
+          - features/authority-jwt:JwtIssuanceTest#payload contains exactly the submitted claims
 
   # Digital assets
 

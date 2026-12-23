@@ -47,7 +47,7 @@ These are closed records. An undeclared `region` field in an `Address` is invali
 
 ## Bind a type to an input root
 
-For a custom Keeper authority, declare exactly one root named `request`. Its type must be a record or a map. With a reusable root type:
+For a custom Keeper authority, declare one root named `request`. Its type must be a record or a map. With a reusable root type:
 
 ```edict
 struct PaymentRequest {
@@ -73,7 +73,7 @@ Both forms expose `request.amount` and `request.recipient` to the rules. The sub
 {"amount":250,"recipient":{"address":{"country":"AE"}}}
 ```
 
-Keeper derives the command schema from the authority document. Declare exactly one object input named `request` for a custom signing authority.
+Keeper derives the command schema from the authority document. Declare one object input named `request` for a custom signing authority, or `claims` for a [JWT authority](../signing-and-authorities/jwt.md).
 
 ## Required, optional, and defaulted fields
 
@@ -96,6 +96,64 @@ input request {
 A default applies only when a field is absent. To accept explicit null, declare an optional type. Defaults must be known at compilation and must match the declared type. They can use compatible authority constants.
 
 Defaults prepare the values used for evaluation. Keeper derives the signing bytes by canonicalizing the submitted `artifact.typed` object, without inserting those defaults. A consumer executing the signed JSON must use the same authority revision and default semantics. See [Typed signing bytes](../signing-and-authorities/arbitrary-and-typed.md#signing-bytes).
+
+## JSON field names
+
+A field name in Edict is an identifier. When the JSON uses another name, such as a URL, write it after the type with `as`:
+
+```edict
+struct Confirmation {
+    thumbprint: Text as "x5t#S256"
+}
+
+input request {
+    project: Text as "https://aws.amazon.com/tags/principal_tags/Project"
+    confirmation: Confirmation?
+    accessLevel: Integer as "access-level" = 1
+}
+```
+
+The submitted JSON uses the name in quotes:
+
+```json
+{
+  "https://aws.amazon.com/tags/principal_tags/Project": "billing",
+  "confirmation": {"x5t#S256": "0kqLQm9mTrc"}
+}
+```
+
+Rules, functions, and defaults use the declared name, such as `request.project`. PDP requests also contain the declared names, and structs declared inside a `pdp` block can't use `as`. Keeper signs the submitted JSON with its original names.
+
+Once a field has a JSON name, its declared name is no longer accepted in JSON. Keeper rejects a request that contains `project` in this example. The name in quotes can't be blank, repeat another JSON name in the same record, or match a declared field name in that record. Names are compared exactly, including case. Fields of inputs supplied by a native intent can't be renamed.
+
+## Authenticated caller
+
+Every policy can read `caller` without declaring it. It works in rules and in functions, with any intent:
+
+```edict
+authority "refunds" {
+    intent = "custom"
+    version = "1"
+
+    input request { amount: Integer }
+
+    policy "refunds" {
+        allow if (request.amount <= 10)
+        allow if (request.amount <= 100 and caller.subject == "agent:refund-bot")
+    }
+}
+```
+
+| Field | Type | Value |
+| --- | --- | --- |
+| `caller.subject` | `Text` | Who requested the operation. For JWT authentication, the `sub` claim with the issuer's configured `subject-prefix` |
+| `caller.issuer` | `Text?` | The issuer that authenticated the caller. For JWT authentication, the `iss` claim. `null` for the development token |
+
+Keeper takes both values from the verified credential. The signed command can't supply or change them. Set a `subject-prefix` for each issuer when several issuers can use the same subjects, or check `caller.issuer` too.
+
+Every participating peer verifies the forwarded credential and evaluates the policy with the same caller. An operation run with a [mandate](../../features/mandate/README.md) uses the subject and issuer of the credential that requested the mandate. A dry run uses the caller that requested the dry run. A policy that reads `caller` when no caller is authenticated fails with `UNAUTHENTICATED`. Policies that don't read it aren't affected.
+
+An authority can use `caller` for its own constant, variable, parameter, contract, or PDP. Within the scope of that name, the authenticated caller isn't available. Fields, structs, and functions named `caller` don't hide it. The value isn't available to authority-level constants, because they are computed before a request arrives. Keeper rejects an input named `caller` in `custom` and `jwt.claims` authorities.
 
 ## Optional values in expressions
 
