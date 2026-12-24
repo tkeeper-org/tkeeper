@@ -51,7 +51,11 @@ An older backup may represent a generation that the cluster has already rotated,
 
 ## Share recovery mode
 
-Select `recovery` and the platforms used by the key histories that need repair.
+For peers that run a [published image](images.md), use `quay.io/tkeeper/keeper-recovery` with the same
+version tag. It includes recovery for both platforms. After the repair, return each participant
+to its regular image instead of rebuilding the artifact.
+
+To build a recovery artifact, select `recovery` and the platforms used by the key histories that need repair.
 The platform selection enables ECC recovery, ML-DSA recovery, or both.
 
 ECC recovery artifact:
@@ -99,7 +103,7 @@ local retry state and are not copied to the recovery target.
 3. Restart each participant with recovery mode enabled:
 
    ```bash
-   java -Dkeeper.recovery=true -jar build/libs/tkeeper-5.0.0.jar
+   java -Dkeeper.recovery=true -jar build/libs/tkeeper-5.1.0.jar
    ```
 
 4. Unseal the keepers if required and confirm health and status.

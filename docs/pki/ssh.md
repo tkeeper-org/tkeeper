@@ -1,6 +1,6 @@
 # OpenSSH user certificates
 
-Build with `-Pkeeper.features=ssh -Pkeeper.platforms=ecc`. The `ssh.certificate` intent signs an OpenSSH user certificate with a `P256` or `ED25519` key. The client submits the certificate fields. Every peer checks them, encodes the certificate, and signs it. `/v3/commands/compose` returns a certificate that `ssh` accepts without conversion. Keeper does not issue host certificates.
+The `keeper-ai`, `keeper-agentic-finance`, and `keeper-pki` [images](../deployment/images.md) include OpenSSH signing. For a source build, use `-Pkeeper.features=ssh -Pkeeper.platforms=ecc`. The `ssh.certificate` intent signs an OpenSSH user certificate with a `P256` or `ED25519` key. The client submits the certificate fields. Every peer checks them, encodes the certificate, and signs it. `/v3/commands/compose` returns a certificate that `ssh` accepts without conversion. Keeper does not issue host certificates.
 
 ```edict
 authority "production-commands" {

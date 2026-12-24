@@ -1,6 +1,6 @@
 # JWT policies
 
-The `jwt.claims` intent signs short-lived JSON Web Tokens with a P-256 key. A service that verifies ES256 tokens against a JSON Web Key Set can accept them without calling Keeper. Build with `-Pkeeper.features=jwt -Pkeeper.platforms=ecc`.
+The `jwt.claims` intent signs short-lived JSON Web Tokens with a P-256 key. A service that verifies ES256 tokens against a JSON Web Key Set can accept them without calling Keeper. The `keeper-ai` and `keeper-agentic-finance` [images](../deployment/images.md) include it. For a source build, use `-Pkeeper.features=jwt -Pkeeper.platforms=ecc`.
 
 ```edict
 authority "test:jwt/cluster-access" {

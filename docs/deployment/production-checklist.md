@@ -2,12 +2,12 @@
 
 ## Artifact
 
-- [ ] Build only required production features.
+- [ ] Use the [published image](images.md) for your use case, or build only required production features.
 - [ ] Include required platforms explicitly.
 - [ ] Do not deploy `exploit/tkeeper:dev`.
 - [ ] Include `auth-dev` only when explicitly required. Otherwise confirm it is absent.
 - [ ] Do not include failure-injection outside integration tests.
-- [ ] Pin the release artifact used by every peer.
+- [ ] Pin the release artifact used by every peer. For images, pin the digest.
 - [ ] Verify artifact provenance and integrity before rollout.
 - [ ] Confirm every peer runs the same feature and platform set.
 - [ ] Validate the exact upgrade path before a rolling upgrade. Use a coordinated upgrade when releases cannot exchange protocol messages.

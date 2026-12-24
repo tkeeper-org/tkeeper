@@ -1,6 +1,6 @@
 # TKeeper docs
 
-TKeeper checks permissions and policy before signing an action with a key. The [overview](overview/README.md) explains the model. To build an integration, choose a [use case](use-cases/README.md). The [local setup](getting-started/local-single-node.md) walks through a signing request.
+TKeeper checks permissions and policy before signing an action with a key. The [overview](overview/README.md) explains the model. To build an integration, choose a [use case](use-cases/README.md). To install Keeper and Hub, open [Getting Started](getting-started/README.md).
 
 ## Use cases
 
@@ -25,6 +25,7 @@ The [Edict language guide](edict/README.md) covers syntax, input schemas, exact 
 ## Run Keeper
 
 - [Getting Started](getting-started/README.md)
+- [Container Images](deployment/images.md)
 - [Deployment](deployment/README.md)
 - [Security Model](security-model/README.md)
 - [Operations](operations/README.md)

@@ -57,7 +57,24 @@ Place peers across separate hosts and failure domains to distribute compromise r
 
 ## Get started
 
-Follow [Local Single Node](docs/getting-started/local-single-node.md) to try TKeeper. A default production build requires Java 25:
+- [`tkeeper.org/deploy`](https://tkeeper.org/deploy) prepares a package that installs Keeper and [Hub](https://tkeeper.org/hub) on your Kubernetes cluster.
+- [TKeeper Wizard](https://github.com/tkeeper-org/tkeeper-wizard) is the Helm chart behind it. Use it for custom setups.
+- [Local Single Node](docs/getting-started/local-single-node.md) runs the signing API on your machine without Kubernetes.
+
+Images are on [`quay.io/tkeeper`](https://quay.io/organization/tkeeper/), one per use case:
+
+| Use case | Image |
+| --- | --- |
+| AI agents: access tokens, SSH access, payments | `quay.io/tkeeper/keeper-ai` |
+| Digital asset transactions | `quay.io/tkeeper/keeper-digital-assets` |
+| Agents that move digital assets | `quay.io/tkeeper/keeper-agentic-finance` |
+| X.509 and OpenSSH certificates | `quay.io/tkeeper/keeper-pki` |
+
+See [Container Images](docs/deployment/images.md) for features, tags, and signature checks.
+
+### Build from source
+
+A default production build requires Java 25:
 
 ```sh
 ./gradlew :build -Pkeeper.features=all -Pkeeper.platforms=all
