@@ -30,7 +30,7 @@ Closing TKeeperClient closes active event requests and streams, but does not clo
 the caller-supplied HttpClient. Existing constructors use JVM-default trust/proxy
 settings for SSE.
 
-Hub calls send the SSO JWT as `Authorization: Bearer <token>`. `JwtTokenAuth` sends it this way to Hub and as `X-JWT-TOKEN` to Keeper. Jettyx `BearerAuth` also works. `hub().session().getAuthenticationConfig()` is public and doesn't send a token.
+Hub calls send the SSO JWT as `Authorization: Bearer <token>`. `JwtTokenAuth` sends it this way to Hub and as `X-JWT-TOKEN` to Keeper. Jettyx `BearerAuth` also works. `hub().session().getAuthenticationConfig()` and the `hub().openid()` methods are public and don't send a token.
 
 `HubSession.limit()` caps the permissions of the token's issuer. Hub allows an action only when both `permissions()` and `limit()` match it. A null limit means no cap.
 
@@ -38,9 +38,10 @@ Hub calls send the SSO JWT as `Authorization: Bearer <token>`. `JwtTokenAuth` se
 | --- | --- |
 | `session()` | public OIDC configuration and verified session |
 | `keys()` | capabilities, authority resolution, create, import, refresh, rotate, destroy, quorum promotion, and public keys |
+| `openid()` | public OpenID configuration and JSON Web Key Set of a JWT key |
 | `identities()` | native identity catalog and authority schemas |
 | `signatures()` | sign, compose, verify, policy emulation, and intent preview |
-| `operations()` | journal, statistics, history, execution, cancellation, and SSE |
+| `operations()` | journal, statistics, history, execution, JWT retrieval, cancellation, and SSE |
 | `approvals()` | preparation, status, WebAuthn receipts, and signature receipts |
 | `approvers()` | registry, conditional metadata, capabilities, self credentials, and invitations |
 | `policies()` | capabilities, drafts, validation, simulation, releases, registry, imports, templates, and help |
@@ -76,7 +77,7 @@ Responses for a decoded Keeper operation include `X-OP-ID` and `X-OP-HASH64` (`H
 
 `previewIntent(request)` decodes the artifact of a `SubmitSignatureRequest` without submitting it or evaluating a policy. `TransactionPreviewResponse.transaction()` is null for command types without preview support; otherwise it holds the format, the echoed artifact, the pinned authority, the network, format-specific `details` with numbers as strings and optional explorer links.
 
-`compose(request, idempotencyKey)` returns a JSON result. Its overload with `Class<T>` decodes the result into existing native models such as `SignedEvmTransaction`, `SignedSolanaTransaction`, `PaymentCredential` or `ThresholdSignature`.
+`compose(request, idempotencyKey)` returns a JSON result. Its overload with `Class<T>` decodes the result into existing native models such as `SignedEvmTransaction`, `SignedSolanaTransaction`, `PaymentCredential`, `SignedJwt`, `SignedSshCertificate` or `ThresholdSignature`.
 
 Hub request models are in `model.hub`. Each lifecycle request sets its own mode. Refresh, rotate, destroy, and signing accept `InitialApprovals` with empty proofs. Leave it out and Hub assigns the approval context. A refresh or rotate without a policy has no policy, because Hub does not copy the previous one. Hub manages execution mandates itself.
 
@@ -84,13 +85,33 @@ Lifecycle authorities use `KeySetAuthorities`, which holds builtin IDs or digest
 
 Policy source and draft requests use `AuthorityFormat.EDICT`, the only format Hub accepts. Policy responses include `engineVersion`, typed `inputTypes`, and diagnostics with severity, code, and source position. `PolicyType` keeps nested types, and holds exact default literals and integer bounds as strings. `listPolicies` filters by `PolicyCatalogState`, and each summary reports `DRAFT` or `PUBLISHED`. `publishPolicy` returns the published release, and publishing the same draft revision again returns the same release. Assign its OCI reference to keys separately.
 
-`describePolicyScenario(source)` returns the scenario fields and declared contract or program methods for an unsaved source. `simulatePolicy` evaluates `PolicySimulationRequest` inputs and ordered `PolicySimulationCall` entries against that source without saving it or contacting Keeper. External policy decisions are assumed to allow, and `externalPdpAssumed()` reports when a rule relied on one.
+`describePolicyScenario(source)` returns the scenario fields and declared contract or program methods for an unsaved source. `simulatePolicy` evaluates `PolicySimulationRequest` inputs and ordered `PolicySimulationCall` entries against that source without saving it or contacting Keeper. External policy decisions are assumed to allow, and `externalPdpAssumed()` reports when a rule relied on one. Set `PolicySimulationRequest.caller()` to test rules that read `caller`. Without it, Hub uses the signed-in user.
 
 `listOperations` filters by exact `kind`, such as `key.create` or `intent:bitcoin.transaction`. The `evm` value selects every supported EVM intent. Operations expose `kind` and `codeCall`; `OperationView` also reports `automaticExecution`, the requested `signingPolicies` and the `policyBaseline` of the active generation. `operationStats()` returns the number of visible operations and how many of them are blocked or require review.
 
 `executeOperation(operationId)` executes the collected receipts. Its overload accepts `OperationExecuteRequest` for the contract's legacy owner-supplied proofs. Check the returned operation state, because an HTTP 200 execution response can still be `FAILED` or `OUTCOME_UNKNOWN`.
 
 Native catalog responses preserve `isError` and the complete `result` payload. Check `isError` even when HTTP succeeds; `catalog()` and `authority()` expose the existing typed native models, and `error()` exposes native error details. Authority configuration, command schemas and operation request/result objects retain their open JSON structure.
+
+## JWTs
+
+Request a token with `JwtClaims` and compose it into `SignedJwt`. If the policy allows it at once, the result contains the token. If it needs approval, wait until the operation is `SUCCEEDED`, then take the token:
+
+```java
+import org.exploit.tkeeper.sdk.model.SignedJwt;
+
+var submitted = client.hub().signatures().compose(request, idempotencyKey, SignedJwt.class);
+if (submitted.status() == 200) {
+    var token = submitted.result().token();
+}
+
+// After the operation has been approved and has succeeded:
+var token = client.hub().operations().takeOperationResult(operationId, SignedJwt.class).body().token();
+```
+
+Hub never puts the token or its signature in the operation, so `getOperation` doesn't return it. Only the requester can take an approved token, and only once. Hub deletes it at its `exp`, or after one hour if `exp` is later. Store the token before you discard the response. The call fails with HTTP 409 while the operation is unfinished. It fails with HTTP 410 and `RESULT_NOT_RETAINED` when the token was taken or has expired. Repeating `compose` with the same idempotency key after success also returns 410. For an operation submitted with `sign`, use `ThresholdSignature` as the result type.
+
+`openid().getOpenIdConfiguration(keyId)` and `getOpenIdKeys(keyId)` return the documents that verifiers read. Hub answers 404 for a key without a JWT authority.
 
 ## Approvers and deadlines
 

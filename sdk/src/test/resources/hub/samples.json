@@ -2956,7 +2956,11 @@
           "amount": "1"
         }
       }
-    ]
+    ],
+    "caller": {
+      "subject": "agent-1",
+      "issuer": "https://sso.example"
+    }
   },
   "PolicySimulationResult": {
     "decision": "REQUIRES_APPROVAL",
@@ -2964,7 +2968,7 @@
       {
         "policyId": "payments",
         "source": "test:payments",
-        "effect": "REQUIRES_APPROVAL"
+        "effect": "require"
       }
     ],
     "approvals": [
@@ -3188,5 +3192,89 @@
   "AuthenticationFailureCounts": {
     "external": 2,
     "internal": 1
+  },
+  "JwtClaimsArtifact": {
+    "typ": "JWT",
+    "claims": {
+      "iss": "https://hub.example/v1/openid/agents",
+      "sub": "agent-1",
+      "aud": "k8s-prod",
+      "iat": 1792324200,
+      "exp": 1792324800,
+      "jti": "token-1"
+    }
+  },
+  "SshCertificateArtifact": {
+    "publicKey64": "AQ==",
+    "nonce64": "AQ==",
+    "serial": 1,
+    "subject": "agent-1",
+    "principals": [
+      "deploy"
+    ],
+    "validAfter": "2026-10-18T12:00:00Z",
+    "validBefore": "2026-10-18T12:05:00Z",
+    "forceCommand": "/usr/local/bin/deploy status",
+    "sourceAddresses": [
+      "10.0.0.0/24"
+    ],
+    "extensions": [
+      "permit-pty"
+    ],
+    "authorityKeyFingerprint": "SHA256:UzeavpfUmKLUuHZsI5IWJ5ZxBIckpZ3Xj75/0Mevvr4"
+  },
+  "SignedJwt": {
+    "type": "jwt.claims",
+    "token": "header.claims.signature",
+    "generation": 1,
+    "imposters": [
+      "imposters-value"
+    ]
+  },
+  "SignedSshCertificate": {
+    "type": "ssh.certificate",
+    "certificate": "ssh-ed25519-cert-v01@openssh.com AQ==",
+    "generation": 1,
+    "imposters": [
+      "imposters-value"
+    ]
+  },
+  "OpenIdProviderMetadata": {
+    "issuer": "https://hub.example/v1/openid/agents",
+    "jwks_uri": "https://hub.example/v1/openid/agents/jwks",
+    "response_types_supported": [
+      "id_token"
+    ],
+    "subject_types_supported": [
+      "public"
+    ],
+    "id_token_signing_alg_values_supported": [
+      "ES256"
+    ],
+    "claims_supported": [
+      "iss",
+      "sub",
+      "aud",
+      "iat",
+      "exp",
+      "jti"
+    ]
+  },
+  "JsonWebKeySet": {
+    "keys": [
+      {
+        "kty": "EC",
+        "crv": "P-256",
+        "x": "I8-uDTHpplsjxFX-KrhnvoMDdFn_ImNTgbkuV_e4Ab4",
+        "y": "gybgFcNPRt6Ye7pejsgu04UrvEVS1Ok8rUepqimsiYQ",
+        "use": "sig",
+        "alg": "ES256",
+        "kid": "OsayemgEQC09PNZtOmI8FXlV1o0azDNHNy440UMKjZI"
+      }
+    ]
+  },
+  "PolicyCaller": {
+    "subject": "agent-1",
+    "issuer": "https://sso.example"
   }
 }

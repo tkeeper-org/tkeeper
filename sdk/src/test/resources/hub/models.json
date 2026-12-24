@@ -92,5 +92,10 @@
   "KeeperPeerExpectation": "org.exploit.tkeeper.sdk.model.hub.system.KeeperPeerExpectation",
   "ExplorerLinks": "org.exploit.tkeeper.sdk.model.hub.signature.ExplorerLinks",
   "TransactionPreview": "org.exploit.tkeeper.sdk.model.hub.signature.TransactionPreview",
-  "TransactionPreviewResponse": "org.exploit.tkeeper.sdk.model.hub.signature.TransactionPreviewResponse"
+  "TransactionPreviewResponse": "org.exploit.tkeeper.sdk.model.hub.signature.TransactionPreviewResponse",
+  "OpenIdProviderMetadata": "org.exploit.tkeeper.sdk.model.hub.openid.OpenIdProviderMetadata",
+  "JsonWebKeySet": "org.exploit.tkeeper.sdk.model.hub.openid.JsonWebKeySet",
+  "PolicyCaller": "org.exploit.tkeeper.sdk.model.hub.policy.PolicyCaller",
+  "SignedJwt": "org.exploit.tkeeper.sdk.model.SignedJwt",
+  "SignedSshCertificate": "org.exploit.tkeeper.sdk.model.SignedSshCertificate"
 }

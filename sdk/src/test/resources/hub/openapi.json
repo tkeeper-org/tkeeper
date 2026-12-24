@@ -3,7 +3,7 @@
   "info": {
     "title": "TKeeper Hub API",
     "version": "1.0.0",
-    "description": "Public REST contract for TKeeper Hub. Use the Hub origin as the SDK base URL.\nSend the existing SSO access JWT as Authorization: Bearer <token>. /auth/config is public.\nNative commands preserve Keeper status and selected response headers. Saved commands can\nreturn 202 with an OperationView; execution may fail after HTTP 200, so inspect operation state.\nX-OP-ID and X-OP-HASH64 identify a decoded Keeper operation. The execute route returns these\nheaders even if Keeper rejects the operation. The saved result also includes them in responseHeaders.\nIdempotency-Key is mandatory for refresh, rotate, destroy, sign and compose. Do not automatically\nretry mutations after an unknown transport outcome.\nHub dates are RFC 3339 UTC strings. Native JSON ceremony expiresAt uses Unix milliseconds;\nX-EXPIRES-AT uses Unix seconds. Approval deadlines are never extended by reads or retries.\nHTTP bodies are limited to 12 MiB; native Keeper command JSON is limited to 10 MiB.\nUse describeAuthority to obtain the schema for an installed authority command.\nMCP is a separate protocol at /mcp; its tool catalogue is discovered through tools/list.\nThe OCI read API at /v2/ uses separate Basic credentials."
+    "description": "Public REST contract for TKeeper Hub. Use the Hub origin as the SDK base URL.\nSend the existing SSO access JWT as Authorization: Bearer <token>. /auth/config and /v1/openid are public.\nNative commands preserve Keeper status and selected response headers. Saved commands can\nreturn 202 with an OperationView; execution may fail after HTTP 200, so inspect operation state.\nX-OP-ID and X-OP-HASH64 identify a decoded Keeper operation. The execute route returns these\nheaders even if Keeper rejects the operation. The saved result also includes them in responseHeaders.\nIdempotency-Key is mandatory for refresh, rotate, destroy, sign and compose. Do not automatically\nretry mutations after an unknown transport outcome.\nHub dates are RFC 3339 UTC strings. Native JSON ceremony expiresAt uses Unix milliseconds;\nX-EXPIRES-AT uses Unix seconds. Approval deadlines are never extended by reads or retries.\nHTTP bodies are limited to 12 MiB; native Keeper command JSON is limited to 10 MiB.\nUse describeAuthority to obtain the schema for an installed authority command.\nMCP is a separate protocol at /mcp; its tool catalogue is discovered through tools/list.\nThe OCI read API at /v2/ uses separate Basic credentials."
   },
   "servers": [
     {
@@ -24,6 +24,10 @@
     {
       "name": "Keys",
       "description": "Key lifecycle and key-specific capabilities"
+    },
+    {
+      "name": "OpenID",
+      "description": "Public verification keys of JWT issuers"
     },
     {
       "name": "Identities",
@@ -68,7 +72,7 @@
   ],
   "x-keeper-contract": {
     "version": "5.0.0",
-    "sha256": "40314a5238e5e51335df14559631b81b4c41be6a59f0b8015129cd81d9d25daa"
+    "sha256": "bb3d37ed6cd08e4057be6f759d1f775b9df681961c66b850fb4f7507b4fba385"
   },
   "paths": {
     "/auth/config": {
@@ -742,6 +746,97 @@
         }
       }
     },
+    "/v1/openid/{keyId}/.well-known/openid-configuration": {
+      "get": {
+        "operationId": "getOpenIdConfiguration",
+        "tags": [
+          "OpenID"
+        ],
+        "summary": "Read the OpenID provider metadata of a JWT key",
+        "description": "Public. Returns 404 unless the active key has only jwt.claims authorities and they name the same HTTPS issuer. The issuer comes from the authority, and jwks_uri is the issuer followed by /jwks.",
+        "security": [],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OpenIdKeyId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Provider metadata as defined by OpenID Connect Discovery 1.0",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/PublicCacheControl"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenIdProviderMetadata"
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "x-keeper-operation": {
+          "method": "GET",
+          "path": "/v3/openid/{keyId}/.well-known/openid-configuration"
+        }
+      }
+    },
+    "/v1/openid/{keyId}/jwks": {
+      "get": {
+        "operationId": "getOpenIdKeys",
+        "tags": [
+          "OpenID"
+        ],
+        "summary": "Read the JSON Web Key Set of a JWT key",
+        "description": "Public. Returns 404 unless the active key has only jwt.claims authorities.",
+        "security": [],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OpenIdKeyId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Key set as defined by RFC 7517",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/PublicCacheControl"
+              }
+            },
+            "content": {
+              "application/jwk-set+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonWebKeySet"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonWebKeySet"
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "x-keeper-operation": {
+          "method": "GET",
+          "path": "/v3/openid/{keyId}/jwks"
+        }
+      }
+    },
     "/v1/intents/preview": {
       "post": {
         "tags": [
@@ -929,6 +1024,12 @@
                     },
                     {
                       "$ref": "#/components/schemas/PaymentCredential"
+                    },
+                    {
+                      "$ref": "#/components/schemas/SignedJwt"
+                    },
+                    {
+                      "$ref": "#/components/schemas/SignedSshCertificate"
                     },
                     {
                       "$ref": "#/components/schemas/CalculatedSignature"
@@ -1497,6 +1598,62 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/operations/{operationId}/result": {
+      "post": {
+        "operationId": "takeOperationResult",
+        "tags": [
+          "Operations"
+        ],
+        "summary": "Take the JWT of an approved operation once",
+        "description": "Only for the requester of a jwt.claims operation that needed approval. Hub deletes the result when it returns it, and at the token's exp at the latest. The operation itself never contains the token or its signature. Returns 409 while the operation is unfinished, and 410 with RESULT_NOT_RETAINED when the result was taken, has expired or was never kept.",
+        "parameters": [
+          {
+            "name": "operationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Signed token, or the raw signature for an operation submitted to /v1/signatures",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/CacheControl"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/SignedJwt"
+                    },
+                    {
+                      "$ref": "#/components/schemas/CalculatedSignature"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "410": {
+            "$ref": "#/components/responses/Error"
           },
           "default": {
             "$ref": "#/components/responses/Error"
@@ -6123,6 +6280,12 @@
           },
           {
             "$ref": "#/components/schemas/X509TbsCertificateArtifact"
+          },
+          {
+            "$ref": "#/components/schemas/JwtClaimsArtifact"
+          },
+          {
+            "$ref": "#/components/schemas/SshCertificateArtifact"
           }
         ]
       },
@@ -6318,6 +6481,140 @@
           "der64": {
             "$ref": "#/components/schemas/NonEmptyBase64",
             "description": "DER TBSCertificate. Keeper v5 requires an AlgorithmIdentifier without parameters that matches the issuer key. Supported algorithms are ecdsa-with-SHA256, Ed25519, ML-DSA-44, ML-DSA-65 and ML-DSA-87."
+          }
+        }
+      },
+      "JwtClaimsArtifact": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Artifact for `jwt.claims`. Keeper builds the ES256 header and signs exactly these claims.\n`iss`, `sub`, `aud`, `iat`, `exp`, and `jti` are required. The authority declares any other claims.\n`sub` must equal the authenticated caller unless the authority configures `subject = \"policy\"`.\n",
+        "required": [
+          "claims"
+        ],
+        "properties": {
+          "typ": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9!#$&^_.+/-]{0,63}$",
+            "default": "JWT",
+            "description": "Must equal the `typ` configured by the selected authority. Approvals sign the resolved value."
+          },
+          "claims": {
+            "type": "object",
+            "additionalProperties": true,
+            "required": [
+              "iss",
+              "sub",
+              "aud",
+              "iat",
+              "exp",
+              "jti"
+            ]
+          }
+        }
+      },
+      "SshCertificateArtifact": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Artifact for `ssh.certificate`. Keeper encodes the OpenSSH user certificate from these fields and adds the public key of the selected P256 or ED25519 key as its signature key. The encoded certificate is limited to 16384 bytes. Invalid fields return INVALID_INTENT when signing and INVALID_AUTHORITY_ARTIFACT when verifying. Another key algorithm returns KEY_ALGORITHM_MISMATCH and a tweak returns INVALID_TWEAK.",
+        "required": [
+          "publicKey64",
+          "nonce64",
+          "serial",
+          "subject",
+          "principals",
+          "validAfter",
+          "validBefore",
+          "extensions",
+          "authorityKeyFingerprint"
+        ],
+        "properties": {
+          "publicKey64": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NonEmptyBase64"
+              }
+            ],
+            "description": "Base64 part of the Ed25519 or P-256 OpenSSH public key line to certify."
+          },
+          "nonce64": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NonEmptyBase64"
+              }
+            ],
+            "description": "16 to 64 random bytes."
+          },
+          "serial": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 18446744073709551615,
+            "description": "Certificate serial. Zero means unnumbered."
+          },
+          "subject": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Subject of the authenticated caller. `sshd` logs it as the key ID. Another subject returns INVALID_INTENT."
+          },
+          "principals": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 256,
+            "uniqueItems": true,
+            "items": {
+              "type": "string"
+            },
+            "description": "Accounts or roles the certificate is valid for."
+          },
+          "validAfter": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Start of validity in UTC with whole seconds, such as `2026-11-01T10:00:00Z`."
+          },
+          "validBefore": {
+            "type": "string",
+            "format": "date-time",
+            "description": "End of validity in the same format, at most 24 hours after `validAfter`."
+          },
+          "forceCommand": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "description": "The only command the certificate can run. Null or absent allows any command."
+          },
+          "sourceAddresses": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "minItems": 1,
+            "items": {
+              "type": "string"
+            },
+            "description": "Allowed client IP addresses or CIDR networks. Null or absent allows any address."
+          },
+          "extensions": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "enum": [
+                "permit-X11-forwarding",
+                "permit-agent-forwarding",
+                "permit-port-forwarding",
+                "permit-pty",
+                "permit-user-rc"
+              ]
+            },
+            "description": "Granted features, empty for none."
+          },
+          "authorityKeyFingerprint": {
+            "type": "string",
+            "pattern": "^SHA256:[A-Za-z0-9+/]{43}$",
+            "description": "Fingerprint of the CA key, as `ssh-keygen -l` prints it. A different selected key returns INVALID_AUTHORITY_ARTIFACT with `ssh_authority_key_mismatch`."
           }
         }
       },
@@ -10973,6 +11270,185 @@
           }
         }
       },
+      "SignedJwt": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "type",
+          "token",
+          "generation",
+          "imposters"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "jwt.claims"
+            ]
+          },
+          "token": {
+            "type": "string",
+            "description": "Compact ES256 JWS. A bearer credential until its `exp`."
+          },
+          "generation": {
+            "$ref": "#/components/schemas/Generation"
+          },
+          "imposters": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "SignedSshCertificate": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "type",
+          "certificate",
+          "generation",
+          "imposters"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "ssh.certificate"
+            ]
+          },
+          "certificate": {
+            "type": "string",
+            "description": "OpenSSH certificate line, ready to save as a `-cert.pub` file."
+          },
+          "generation": {
+            "$ref": "#/components/schemas/Generation"
+          },
+          "imposters": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "OpenIdProviderMetadata": {
+        "type": "object",
+        "required": [
+          "issuer",
+          "jwks_uri",
+          "response_types_supported",
+          "subject_types_supported",
+          "id_token_signing_alg_values_supported"
+        ],
+        "properties": {
+          "issuer": {
+            "type": "string",
+            "format": "uri",
+            "description": "Issuer configured in the JWT authority. Equals the iss claim of its tokens."
+          },
+          "jwks_uri": {
+            "type": "string",
+            "format": "uri"
+          },
+          "response_types_supported": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "subject_types_supported": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "id_token_signing_alg_values_supported": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "const": "ES256"
+            }
+          },
+          "claims_supported": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "JsonWebKeySet": {
+        "type": "object",
+        "required": [
+          "keys"
+        ],
+        "properties": {
+          "keys": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "required": [
+                "kty",
+                "crv",
+                "x",
+                "y",
+                "use",
+                "alg",
+                "kid"
+              ],
+              "properties": {
+                "kty": {
+                  "type": "string",
+                  "const": "EC"
+                },
+                "crv": {
+                  "type": "string",
+                  "const": "P-256"
+                },
+                "x": {
+                  "type": "string"
+                },
+                "y": {
+                  "type": "string"
+                },
+                "use": {
+                  "type": "string",
+                  "const": "sig"
+                },
+                "alg": {
+                  "type": "string",
+                  "const": "ES256"
+                },
+                "kid": {
+                  "type": "string",
+                  "description": "RFC 7638 SHA-256 thumbprint. Keeper writes the same value to the token header."
+                }
+              }
+            }
+          }
+        }
+      },
+      "PolicyCaller": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "subject",
+          "issuer"
+        ],
+        "properties": {
+          "subject": {
+            "type": "string"
+          },
+          "issuer": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
       "PolicySimulationRequest": {
         "type": "object",
         "additionalProperties": false,
@@ -11032,6 +11508,17 @@
                 }
               }
             }
+          },
+          "caller": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PolicyCaller"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Authenticated caller for policies that read caller. Defaults to the signed-in user."
           }
         }
       },
@@ -11140,7 +11627,13 @@
                   "type": "string"
                 },
                 "effect": {
-                  "type": "string"
+                  "type": "string",
+                  "enum": [
+                    "allow",
+                    "deny",
+                    "require"
+                  ],
+                  "description": "Rule keyword. Decisions use separate names."
                 }
               }
             }
@@ -11349,6 +11842,14 @@
       }
     },
     "parameters": {
+      "OpenIdKeyId": {
+        "name": "keyId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "$ref": "#/components/schemas/KeyId"
+        }
+      },
       "OciRepository": {
         "name": "repository",
         "in": "path",
@@ -11475,6 +11976,12 @@
       }
     },
     "headers": {
+      "PublicCacheControl": {
+        "schema": {
+          "type": "string",
+          "const": "public, max-age=300"
+        }
+      },
       "OciDigest": {
         "description": "SHA-256 of the complete manifest or blob",
         "schema": {
