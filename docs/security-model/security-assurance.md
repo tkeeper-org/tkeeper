@@ -61,15 +61,15 @@ The suites check that:
 ## Adversarial protocol coverage
 
 Each adversarial vector is reported as a separate JUnit invocation. The
-FROST, GG20, and ML-DSA suite contains 53 negative cases and three valid
-controls:
+FROST, GG20, and ML-DSA suite contains 82 negative cases and four valid
+controls. Seeded generated GG20 cases are not included:
 
 | Protocol | Malicious signing packages | Transcript or protocol-input mutations | Valid controls | Reported cases |
 | --- | ---: | ---: | ---: | ---: |
-| FROST | 6 | 11 | 1 | 18 |
-| GG20 | 6 | 12 | 1 | 19 |
+| FROST | 6 | 13 | 1 | 20 |
+| GG20 | 6 | 39 | 2 | 47 |
 | Threshold ML-DSA | 6 | 12 | 1 | 19 |
-| **Total** | **18** | **35** | **3** | **56** |
+| **Total** | **18** | **64** | **4** | **86** |
 
 FROST commitments and signature shares are produced by a remote Keeper.
 GG20 controls generate valid Paillier and zero-knowledge proof material before
@@ -146,6 +146,7 @@ whether that contract passes for an artifact.
 | Coordinator-supplied signing package (T-7) | FROST, GG20, and threshold ML-DSA peers reject omission of the local participant, duplicate, undersized, or out-of-range participant sets, and sequential replay of an active session id. Under an eight-way concurrent replay, exactly one session is created and all seven duplicates receive `SESSION_ALREADY_EXISTS`. Each protocol/vector pair is independently reported. | [FailureInjectionTests]: `frostRejectsInvalidSigningPackage`, `gg20RejectsInvalidSigningPackage`, `mldsaRejectsInvalidSigningPackage` |
 | FROST commitment and signature transcript (T-7) | A remote Keeper produces the commitment and signature share. The peer rejects changed proof material or malformed encoding. Identity mismatch and missing or duplicate contributions also fail. Separate cases check cross-context replay, changes to nonce commitments or signature shares, and reuse of consumed nonces. Attributable failures identify the remote peer. | [FailureInjectionTests]: `validFrostSigningTranscriptPasses`, `frostSigningTranscriptRejectsMaliciousInput` |
 | GG20 MtA and Paillier input (T-7) | Valid transcripts pass on both supported GG20 curves. Small, even, or oversized moduli, invalid generator, zero, non-coprime, or out-of-range ciphertexts, non-coprime biprime witnesses, and mutated or truncated range, biprime, and no-small-factor proof material fail with attribution to the initiator. | [FailureInjectionTests]: `validGg20MtATranscriptsPassOnSupportedCurves`, `gg20MtARejectsMaliciousInput` |
+| GG20 rounds after MtA (T-7) | Valid delta, gamma, Lambda, and Sigma messages pass. A changed point, opening, or proof and an out-of-range delta share are rejected and attributed to the sender. A changed partial signature is attributed to its signer. | [FailureInjectionTests]: `validGg20RoundMessagesPass`, `gg20RoundReceiversRejectAndAttributeMalformedMessages`. [GG20SigningRoundsTest](../../platform-ecc/src/test/kotlin/org/exploit/keeper/platform/ecc/signer/gg20/GG20SigningRoundsTest.kt) |
 | Threshold ML-DSA commit/reveal transcript (T-7) | A valid stored-key transcript passes. Changed or truncated commitments and reveals, duplicate, missing, or out-of-range round senders, commitment-opening mismatch, and reuse of consumed round state fail closed as independently reported cases. | [FailureInjectionTests]: `validMLDSASigningTranscriptPasses`, `mldsaSigningTranscriptRejectsMaliciousInput` |
 | Generated protocol-state transitions (T-7) | Valid threshold participant sets are order-independent. Omission, duplication, wrong size, and out-of-range mutation fail with the expected contract. FROST nonce pairs and shares remain operation-scoped and one-shot, GG20 MtA values remain per-peer unique and order-independent, and ML-DSA batches and round stores match explicit transition and destruction models across generated action sequences. Concurrent nonce/share/MtA/round-state races have exactly one winner. Closing the session map revokes each remaining value once. The map then rejects attempts to restore state. | [ProtocolStateMachineProperties]. [SecurityProtocolStateFuzzTest]. [MLDSAStateMachineProperties]. [MLDSAStateMachineFuzzTest]. [InMemoryTemporaryMapConcurrencyTest] |
 | Keeper protocol transition order (T-7) | ECC DKG completion before computation, FROST signing before commitment collection, and GG20 signing before setup are rejected. PQC DKG and ML-DSA signing reject sequential round-1 replay. Among eight simultaneous round-1 deliveries, exactly one succeeds. Generated actions cover these production transition guards and failure rollback. | [FailureInjectionTests]: `keeperProtocolStateRejectsReorderedReplayAndConcurrentTransitions`. [KeeperProtocolStateFuzzTest]. [KeeperMLDSAProtocolStateFuzzTest] |
@@ -282,8 +283,11 @@ Each vector runs independently against FROST, GG20, and threshold ML-DSA.
 | `TRUNCATE_COMMITMENT_POINT` | Malformed point encoding does not enter protocol state. | `IllegalArgumentException` |
 | `MISMATCH_COMMITMENT_INDEX`, `DUPLICATE_COMMITMENT` | Commitment identity is exact and unique. | Failure attributed to the remote peer. |
 | `OMIT_PARTICIPANT_COMMITMENT` | The commitment set must equal the signer set. | `IllegalStateException` |
+| `EQUIVOCATE_RECIPIENT_COMMITMENT` | A signer accepts a list only with its own unchanged commitment. | `IllegalStateException` |
+| `EQUIVOCATE_SENDER_COMMITMENT` | Each signer verifies every proof in the shared list. | Failure attributed to the sender of the invalid commitment. |
 | `REPLAY_COMMITMENT_CONTEXT` | A commitment cannot be replayed under different additional context. | Failure attributed to the remote peer. |
-| `TAMPER_NONCE_COMMITMENT`, `TAMPER_SIGNATURE_SHARE` | The partial signature must verify against its nonce commitment and public share. | Failure attributed to the remote peer. |
+| `TAMPER_NONCE_COMMITMENT` | Proof of possession binds the nonce commitments. | Failure attributed to the remote peer. |
+| `TAMPER_SIGNATURE_SHARE` | The partial signature must verify against its nonce commitment and public share. | Failure attributed to the remote peer. |
 | `DUPLICATE_SIGNATURE_SHARE`, `REUSE_NONCE_STATE` | Signature shares are unique and local signing nonces are one-shot. | `IllegalStateException` |
 
 #### GG20 MtA and proofs
@@ -296,9 +300,21 @@ initiating peer.
 | Paillier modulus | `SMALL_COMPOSITE_MODULUS`, `EVEN_MODULUS`, `OVERSIZED_MODULUS` |
 | Paillier generator | `INVALID_GENERATOR` |
 | Ciphertext domain | `ZERO_CIPHERTEXT`, `NON_COPRIME_CIPHERTEXT`, `OUT_OF_RANGE_CIPHERTEXT` |
-| Range proof | `TAMPER_RANGE_PROOF` |
-| Biprime proof | `TAMPER_BIPRIME_PROOF`, `NON_COPRIME_BIPRIME_W`, `TRUNCATE_BIPRIME_TRANSCRIPT` |
-| No-small-factor proof | `TAMPER_NO_SMALL_FACTOR_PROOF` |
+| Nonce commitment | `FOREIGN_NONCE_COMMITMENT`, `INVALID_NONCE_COMMITMENT_POINT`, `ZERO_COMMITMENT_PROOF_RESPONSE` |
+| Range proof | `TAMPER_RANGE_PROOF`, `EMPTY_RANGE_PROOF_ELEMENT`, `ZERO_RANGE_PROOF_RESPONSE`, `OVERSIZED_RANGE_PROOF_RESPONSE` |
+| Biprime proof | `TAMPER_BIPRIME_PROOF`, `NON_COPRIME_BIPRIME_W`, `TRUNCATE_BIPRIME_TRANSCRIPT`, `EMPTY_BIPRIME_TRANSCRIPT`, `OVERSIZED_BIPRIME_ROUNDS`, `FOREIGN_BIPRIME_MODULUS` |
+| No-small-factor proof | `TAMPER_NO_SMALL_FACTOR_PROOF`, `EMPTY_NO_SMALL_FACTOR_ELEMENT`, `OVERSIZED_NO_SMALL_FACTOR_RESPONSE` |
+
+#### GG20 rounds after MtA
+
+Every negative below produces `IMPOSTER_FOUND` with the sending peer in `imposters`.
+
+| Round | Vectors |
+| --- | --- |
+| Delta share and sigma commitment | `OFFLINE_INVALID_SIGMA_POINT`, `OFFLINE_TAMPERED_SIGMA_PROOF`, `OFFLINE_DELTA_OUT_OF_RANGE` |
+| Gamma opening | `GAMMA_INVALID_POINT`, `GAMMA_TRUNCATED_POINT`, `GAMMA_FOREIGN_POINT`, `GAMMA_TAMPERED_OPENING`, `GAMMA_TAMPERED_PROOF` |
+| Lambda point | `LAMBDA_MISSING_VALUE`, `LAMBDA_INVALID_VALUE_POINT`, `LAMBDA_TAMPERED_PROOF`, `LAMBDA_INVALID_PROOF_POINT` |
+| Sigma point | `SIGMA_MISSING_VALUE`, `SIGMA_INVALID_VALUE_POINT`, `SIGMA_TAMPERED_PROOF`, `SIGMA_INVALID_PROOF_POINT` |
 
 #### Threshold ML-DSA transcript
 

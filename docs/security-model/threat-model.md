@@ -245,9 +245,11 @@ Mitigation:
 - FROST verifies peer proof material and signing contributions.
 - FROST signing nonces are atomically consumed and cannot produce a second partial signature.
 - GG20 verifies the ZK proof flow used by the protocol. MtA responses contain only the ciphertext and proof. The respondent mask and encryption randomness remain private.
+- After MtA, GG20 verifies the proof attached to every published value. A peer emits a partial signature only after the published points match delta and the public key.
+- The GG20 coordinator verifies each partial signature and identifies the sender of an invalid one.
 - GG20 signing state emits at most one partial signature.
 - FROST and GG20 session clients are destroyed on success, failure, expiry, and shutdown.
-- Threshold ML-DSA binds commitments, reveals, participants, message context, and partial responses, then verifies the combined standard ML-DSA signature.
+- Threshold ML-DSA binds commitments, reveals, signing session, participants, message context, and partial responses, then verifies the combined standard ML-DSA signature.
 - Identified bad peers are returned as `imposters`.
 - Signing restarts with fresh session state where the protocol reports an imposter.
 

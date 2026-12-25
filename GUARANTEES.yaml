@@ -840,29 +840,39 @@ guarantees:
           - platform-ecc:FrostCoordinatorRoundsTest#finalizerReportsAPeerWithoutAResponseShareAsDead
 
   - id: G-PROTO-GG20
-    title: GG20 signing rejects malicious MtA and Paillier input
+    title: GG20 signing rejects malicious peer input before releasing a partial signature
     claim: >
       GG20 ECDSA on secp256k1 and P-256 requires a valid signer set. Before computing an MtA
       response, the GG20 responder validates the initiator’s Paillier public key and ciphertext
-      and verifies the range, Paillier–Blum modulus, and no-small-factor proofs. The modulus proof
+      and verifies the range, Paillier–Blum modulus, and no-small-factor proofs. The range proof
+      also binds the ciphertext to the initiator's nonce commitment. The modulus proof
       checks that `N = p·q` with `p ≡ q ≡ 3 (mod 4)` using 80 fourth-root rounds, and that
       `gcd(N, φ(N)) = 1` using 8 Nth-root rounds. The responder rejects invalid inputs, including
       a proof with a missing round, and attributes the failure to the initiator.
       When the initiator rejects a respondent's MtA result, it identifies the sender, closes the
       session, and retries. Imposter lists from a participant are accepted as that participant's
-      report. A quorum of honest peers can still sign if one peer supplies a corrupted share.
-      An invalid result with an unknown sender fails without returning a signature.
+      report. After MtA, each peer publishes its delta share and sigma commitment, then opens its
+      gamma commitment, and then publishes its Lambda and Sigma points. The receiver verifies the
+      proof attached to each message and attributes an invalid one to its sender. A peer computes
+      its partial signature only after the Lambda points match delta and the Sigma points match the
+      public key. The coordinator checks each partial signature against its sender's points and
+      retries without a peer that supplies an invalid one. A quorum of honest peers can still sign
+      if one peer supplies a corrupted share. A failed product check has no identified sender and
+      ends the request without a signature.
     threats: [T-7]
     scope:
       - platform-ecc/src/main/**/signer/gg20/**
       - platform-ecc/src/main/**/model/gg20/**
-    enforcement: GG20 MtA verification on the receiving peer before the value is used.
+    enforcement: >
+      GG20 proof verification on the receiving peer before the value is used, GG20ProtocolState for
+      the round order, and product checks before each partial signature.
     checks:
       functional:
         status: covered
         evidence:
           - integration-tests/functional:FailureInjectionTests#validGg20MtATranscriptsPassOnSupportedCurves
           - platform-ecc:PaillierPublicKeyDtoTest
+          - platform-ecc:GG20SigningRoundsTest#honestRoundsProduceAVerifiableSignature
           - integration-tests/functional:SignatureTests
       security:
         status: covered
@@ -870,15 +880,16 @@ guarantees:
           - integration-tests/functional:FailureInjectionTests#gg20RejectsInvalidSigningPackage
           - integration-tests/functional:FailureInjectionTests#gg20MtARejectsMaliciousInput
           - integration-tests/functional:FailureInjectionTests#corruptedEcdsaKeyMaterialOnOnePeerDoesNotForgeOrStopThreshold
-          - integration-tests/functional:FailureInjectionTests#gg20OfflineAndLambdaReceiversRejectAndAttributeMalformedMessages
-          - integration-tests/functional:FailureInjectionTests#validGg20OfflineAndLambdaMessagesPass
+          - integration-tests/functional:FailureInjectionTests#gg20RoundReceiversRejectAndAttributeMalformedMessages
+          - integration-tests/functional:FailureInjectionTests#validGg20RoundMessagesPass
           - platform-ecc:GG20RespondentMtAAttributionTest
+          - platform-ecc:GG20SigningRoundsTest
       fuzz:
         status: covered
         evidence:
           - platform-ecc:SecurityProtocolStateFuzzTest
           - platform-ecc:ProtocolStateMachineProperties
-          - integration-tests/functional:FailureInjectionTests#gg20OfflineAndLambdaReceiversAttributeGeneratedMessages
+          - integration-tests/functional:FailureInjectionTests#gg20RoundReceiversAttributeGeneratedMessages
           - platform-ecc:GG20MtAMessagePropertiesTest
 
   - id: G-PROTO-MLDSA-DKG
@@ -924,7 +935,8 @@ guarantees:
     title: Threshold ML-DSA signing fails closed and is bounded
     claim: >
       Threshold ML-DSA-44, ML-DSA-65, and ML-DSA-87 signatures require matching commitments and
-      reveals from a valid quorum for the same key. Peers reject changed or truncated commitments
+      reveals from a valid quorum for the same key. Each commitment is bound to its signing
+      session, signer set, and message. Peers reject changed or truncated commitments
       and reveals, invalid senders, mismatched openings, and reuse of consumed round state. A
       round that fails to produce a valid signature is retried without identifying a peer at
       fault. Tampered public data on a peer can cause retries but cannot contribute to a valid
@@ -1405,6 +1417,8 @@ guarantees:
           - features/recovery/ecc:ECCRecoveryTranscriptTest
           - features/recovery/ecc:ECCRecoveryMetadataTest
           - features/recovery/pqc:PQCRecoverySharesTest
+          - platform-pqc:MLDSAKeyGenRoundsTest
+          - platform-pqc:ThresholdMLDSAKeyGenManagerTest#generatedShareMatchesTheRecoveryCommitmentsStoredOnEveryPeer
           - integration-tests/functional:RecoveryFailureInjectionTests#recoversComplementaryDamageAndHistoryAcrossTwoPeers
       security:
         status: covered

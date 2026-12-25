@@ -21,8 +21,8 @@ def mainClassName = 'org.exploit.keeper.TKeeperKt'
 group = 'org.exploit'
 version = '5.1.0'
 
-ext.anvilBom = 'org.exploit.anvil:bom:0.5.0'
-ext.signetBom = 'org.exploit.signet:bom:0.1.8'
+ext.anvilBom = 'org.exploit.anvil:bom:0.6.0'
+ext.signetBom = 'org.exploit.signet:bom:0.1.9'
 ext.bouncyCastleVersion = '1.87'
 ext.anvilNatives = ['gmp', 'secp256k1', 'sodium'].collect { "org.exploit.anvil:natives-$it:1.0.0".toString() }
 
